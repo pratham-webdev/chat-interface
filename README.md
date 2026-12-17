@@ -32,7 +32,25 @@ Every visitor gets their own empty app; nobody can see anyone else's chats.
 | Enter | Send (Shift+Enter for a new line; you can flip this in Settings) |
 | Alt+↑ / Alt+↓ | Switch who you're writing as |
 | Esc | Close a menu or dialog, cancel an edit |
-| Enter on a focused message | Open its actions |
+| Tab into the messages, then ↑ / ↓ / Home / End | Move between messages |
+| Enter on a focused message | Open its actions (E edits, Delete deletes) |
+
+## Tests and manual checklist
+
+Automated: run the local server and open `http://localhost:5173/tests.html` (uses a separate `practice-chat-test` database).
+
+Manual, before a release:
+
+- [ ] Theme persists across reloads with no flash of the wrong theme.
+- [ ] Style switch (Chat / Workspace) is instant and persists.
+- [ ] Writing as someone else: via the chip and Alt+↑/↓; resets to you after sending and when switching chat.
+- [ ] Enter vs Shift+Enter, and the inverted setting (also in the inline editor).
+- [ ] At 375px: list and chat panes, Back button, tab bar; tapping a message opens its menu.
+- [ ] A 300-character unbroken word wraps.
+- [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
+- [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.
+- [ ] With IndexedDB unavailable (e.g. Firefox with `dom.indexedDB.enabled=false`), the "Storage unavailable" page shows.
+- [ ] Data survives a browser restart.
 
 ## Project layout
 

@@ -180,8 +180,8 @@ test('deleting latest message recomputes lastMessage', async () => {
 
 test('soft-deleted person cannot send; old messages stay', async () => {
   const r = await fresh();
-  const [a] = await people(r, 'A');
-  const c = await r.openDirect(a.id);
+  const [a, b, x] = await people(r, 'A', 'B', 'X');
+  const c = await r.createGroup({ name: 'G', memberIds: [a.id, b.id, x.id] });
   await r.sendMessage(c.id, a.id, 'before');
   await r.softDeletePerson(a.id);
   await rejects(r.sendMessage(c.id, a.id, 'after'), 'PERSON_DELETED');
@@ -222,6 +222,55 @@ test('invalid import leaves data untouched', async () => {
   await rejects(r.importAll({ app: 'practice-chat', version: 2, people: [], conversations: [], messages: [] }), 'INVALID_IMPORT');
   await rejects(r.importAll({ app: 'practice-chat', version: 1, people: [], conversations: [], messages: [{ id: 'x', conversationId: 'nope', senderId: ME, text: 'hi', createdAt: 1 }] }), 'INVALID_IMPORT');
   eq(await counts(r), before, 'unchanged');
+});
+
+test('direct chat with a deleted person is read-only', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  const { message: m } = await r.sendMessage(c.id, ME, 'hello');
+  await r.softDeletePerson(a.id);
+  await rejects(r.sendMessage(c.id, ME, 'still there?'), 'READ_ONLY');
+  await rejects(r.changeSender(m.id, a.id), 'READ_ONLY');
+});
+
+test('membership change needs 2 active others', async () => {
+  const r = await fresh();
+  const [a, b, c] = await people(r, 'A', 'B', 'C');
+  const g = await r.createGroup({ name: 'G', memberIds: [a.id, b.id, c.id] });
+  await r.softDeletePerson(c.id);
+  await rejects(r.updateGroup(g.id, { memberIds: [a.id, c.id] }), 'GROUP_TOO_SMALL');
+  const renamed = await r.updateGroup(g.id, { name: 'G2', memberIds: [a.id, b.id, c.id] });
+  eq(renamed.name, 'G2', 'unchanged members still save');
+});
+
+test('deleting every message resets updatedAt to createdAt', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  const { message: m } = await r.sendMessage(c.id, ME, 'only');
+  await r.deleteMessage(m.id);
+  const conv = (await r.listConversations()).find((x) => x.id === c.id);
+  eq(conv.lastMessage ?? null, null, 'no preview');
+  eq(conv.updatedAt, conv.createdAt, 'updatedAt');
+});
+
+test('import rejects bad timestamps, tiny groups, outsiders and huge text', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const d = await r.openDirect(a.id);
+  const g = await r.createGroup({ name: 'G', memberIds: [a.id, b.id] });
+  await r.sendMessage(d.id, a.id, 'hi');
+  const good = await r.exportAll();
+  const before = await counts(r);
+  const variant = (fn) => { const x = JSON.parse(JSON.stringify(good)); fn(x); return x; };
+  await rejects(r.importAll(variant((x) => { x.messages[0].createdAt = 1e20; })), 'INVALID_IMPORT');
+  await rejects(r.importAll(variant((x) => { x.messages[0].createdAt = -5; })), 'INVALID_IMPORT');
+  await rejects(r.importAll(variant((x) => { x.conversations.find((c) => c.id === g.id).memberIds = [ME, a.id]; })), 'INVALID_IMPORT');
+  await rejects(r.importAll(variant((x) => { x.messages[0].senderId = b.id; })), 'INVALID_IMPORT');
+  await rejects(r.importAll(variant((x) => { x.messages[0].text = 'x'.repeat(20001); })), 'INVALID_IMPORT');
+  eq(await counts(r), before, 'unchanged');
+  await r.importAll(good); // the untouched export still imports
 });
 
 /* ---------------- Store ---------------- */
