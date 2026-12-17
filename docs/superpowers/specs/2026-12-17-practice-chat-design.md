@@ -1,0 +1,178 @@
+# Practice Chat — Design
+
+Date: 2026-12-17
+Status: Draft, awaiting approval
+
+## Intent
+
+A private, WhatsApp/Slack-style chat interface for rehearsing conversations. The
+user creates pretend people and group chats, then writes the conversation
+themselves. Mostly they type as "Me". Now and then they switch to typing the
+other side's reply. Nobody else uses it, and nothing leaves the browser.
+
+Why: practise talking to people over chat in a space that feels like a real
+messenger, without real people on the other end.
+
+## Goals
+
+- Create, edit and delete **people** (pretend contacts).
+- Create **direct chats** (Me + one person) and **group chats** (Me + 2 or more people, with a name).
+- Send messages in a familiar chat layout: my messages on the right, everyone else's on the left.
+- **Sender switching:** a "Sending as" control in the message box lets the user send as any member of the current chat.
+- Everything persists locally: chat data in **IndexedDB**, interface settings in **localStorage**.
+- Light, dark and system themes.
+- Runs as static files. Hosted on the user's own GitHub Pages; also runs locally from a simple static server.
+
+## Non-goals
+
+- No networking, accounts, sync or multi-device support.
+- No AI or scripted auto-replies. The user writes both sides.
+- No attachments, voice, reactions or threads in v1.
+- No notifications or unread badges. With a single author they add nothing.
+
+## Anti-goals (failure even if it "works")
+
+- Any chat data leaving the browser: no analytics, CDNs or third-party requests.
+- A build step, `npm install` or runtime dependencies.
+- Feeling like a form-filling tool rather than a messenger. Sending a message must be as quick as in a real chat app.
+
+## Constraints
+
+- **No build, no dependencies.** Plain HTML, CSS and JavaScript using native ES modules.
+- Modules don't load from `file://`, so local use needs a static server (`npx serve` or `python -m http.server`). The README documents this.
+- **GitHub Pages under a subpath** (`<user>.github.io/<repo>/`). All asset URLs must be relative. Add a `.nojekyll` file.
+- **Shared origin:** every Pages repo under one user shares the `<user>.github.io` origin, and with it IndexedDB and localStorage. Prefix all storage names with `practice-chat` to avoid collisions.
+- Target current evergreen browsers (Chrome, Edge, Firefox, Safari). This allows `crypto.randomUUID()`, `<dialog>`, CSS nesting and `:has()`.
+- The repo is public, but the data never is: it lives only in each visitor's own browser.
+
+## Approaches considered
+
+1. **Plain HTML/CSS/JS, no dependencies.** *Chosen.* Zero tooling. Trivial to host on Pages, with nothing to patch or audit. A hand-written IndexedDB helper and a small store with re-render functions are enough at this size. Trade-off: screen updates are written by hand.
+2. **Plain files + Preact/htm copied into the repo (~5 KB).** Component-style UI with no build step. Rejected: it adds dependencies to maintain for little gain at this size.
+3. **Svelte + Vite.** Nice developer experience and tiny output. Rejected: it reintroduces npm, `node_modules` and a build step, which is exactly what the user wants to avoid.
+
+The user picked approach 1, in part because a static, dependency-free site on a public GitHub Pages repo needs no ongoing security maintenance.
+
+## Design
+
+### File layout
+
+```
+index.html
+.nojekyll
+README.md
+css/
+  theme.css      CSS variables for light/dark, avatar palette
+  base.css       reset, typography, buttons, inputs, dialogs
+  layout.css     two-pane shell, sidebar, chat pane, composer, bubbles
+js/
+  main.js        boot: open DB, ensure "Me" exists, load settings, mount views
+  db.js          thin promise wrapper over IndexedDB (open/upgrade, get, put, delete, index queries, transactions)
+  repo.js        domain operations: people, conversations, messages (uses db.js)
+  store.js       in-memory app state + subscribe/notify
+  settings.js    localStorage read/write with defaults
+  ui/
+    dom.js       tiny h() element helper; always sets user text via textContent
+    sidebar.js   conversation list, search filter, new chat/group/people buttons
+    chat.js      header, message list, composer, sender switcher
+    dialogs.js   new chat, new group, manage people, edit group, settings
+  util/
+    time.js      timestamp + day-separator formatting
+    avatar.js    initials + default palette colour from id
+```
+
+### Data model (IndexedDB database `practice-chat`, version 1)
+
+- **people** (keyPath `id`)
+  `{ id, name, color, about?, isMe: boolean, deletedAt?: number, createdAt }`
+  - `color` is one of a fixed palette of about 10 avatar colours (defined in `theme.css`, each tuned to read well in both themes). A new person gets one chosen from their id; the user can change it in the people dialog with a row of swatches, not a free colour picker. Import rejects colours outside the palette and falls back to the default.
+  - A single `isMe` person with id `"me"` is created on first run. Its name can be edited (default "Me").
+  - Deleting a person is a *soft* delete (`deletedAt`). Their past messages stay readable and show their name dimmed with "(deleted)". They disappear from pickers. Any direct chat with them becomes read-only.
+- **conversations** (keyPath `id`, index `updatedAt`)
+  `{ id, type: 'direct' | 'group', name?: string, color?: string, memberIds: string[], createdAt, updatedAt, lastOpenedAt?: number, lastMessage?: { text, senderId, createdAt } }`
+  - `color` (groups only) comes from the same palette as people's colours and is picked in the New group dialog.
+  - `memberIds` always includes `"me"`.
+  - A direct chat's display name and avatar come from the other member.
+  - Only one direct chat may exist per person. "New chat" with an existing contact opens the existing chat.
+  - `lastMessage` is denormalized so the sidebar never has to scan the messages store. Editing, deleting or re-attributing the latest message recomputes it.
+  - **Group size:** a group needs Me plus at least 2 other members when it's created. The edit dialog blocks removing a member if that would leave fewer than 2. Soft-deleting a person doesn't break a group; it carries on with whoever is left. A removed member's earlier messages still show normally under their name. (Designer's call.)
+- **messages** (keyPath `id`, index `[conversationId, createdAt]`)
+  `{ id, conversationId, senderId, text, createdAt, editedAt?: number }`
+
+IDs come from `crypto.randomUUID()`. Sending a message writes the message and updates its conversation's `updatedAt`/`lastMessage` in a single transaction.
+
+Upgrades: `db.js` runs migrations by version number, so later schema changes don't wipe data.
+
+### Settings (localStorage key `practice-chat:settings`, JSON)
+
+`{ theme: 'system' | 'light' | 'dark', chatStyle: 'chat' | 'workspace', enterToSend: true, lastConversationId?: string }`
+
+`chatStyle` defaults to `'chat'` and applies through `data-style` on `<html>`, set by the same inline script as the theme.
+
+Settings are read once at boot and written on change. The theme applies through a `data-theme` attribute on `<html>`. An inline script in `<head>` sets it before first paint, so the page doesn't flash.
+
+### Screen: two styles, switched in Settings
+
+**The visual reference is the approved mockup, [docs/mockups/practice-chat-styles.html](../../mockups/practice-chat-styles.html).** Match it closely in both light and dark. Its colours, spacing, radii and icons are the spec. (The earlier `practice-chat-mockup.html` is superseded.)
+
+Both styles share one DOM and one set of features; only CSS, scoped by `html[data-style=…]`, and a few style-specific elements differ. Switching style in Settings applies instantly, with no reload.
+
+- **A · Chat style** (`chat`, default): a personal-messenger feel.
+  - Sidebar: a light panel with a "Chats" title, new-chat and menu buttons, search, **All / Direct / Groups** filter chips, and dense 72px rows (round avatar, name, time, preview, divider line).
+  - Chat: a header bar, then a patterned wallpaper behind tailed bubbles. Mine are tinted, on the right; others are white or dark, on the left. In groups the sender's name sits inside the bubble in their colour. The time (and "edited") sits inside the bubble, bottom-right.
+  - Message actions: a ⌄ button on hover opens a menu.
+  - "Writing as": a strip in the sender's colour above the composer, and their avatar is ringed.
+- **B · Workspace style** (`workspace`): a team-tool feel.
+  - A slim rail (Chats, People, Settings, me) next to a dark teal sidebar with sections: **Groups** (shown with `#`) and **Direct messages**. A chat whose `updatedAt` is newer than the last time it was opened shows in bold. (This needs a `lastOpenedAt` on each conversation, set when it's opened.)
+  - Messages: full-width rows with a square avatar, a **bold name** and the time, then the text. Everyone is left-aligned and mine carry a small "you" tag. Follow-on rows from the same sender hide the name and show the time on hover.
+  - Message actions: a hover toolbar with Edit, Change sender and Delete.
+  - "Writing as": the composer's border and a top strip take the sender's colour.
+
+Shared behaviour:
+
+- **Sidebar order:** conversations sorted by `updatedAt`, newest first. Previews include the sender's name in groups. Search filters by chat name and member names (not message contents in v1).
+- **Chat header:** the name and the members. Clicking it opens edit: rename the group, add or remove members, or delete the chat.
+- **Grouping:** consecutive messages from one sender are grouped. Day separators appear between days.
+- **Message actions:** a menu or toolbar (depending on the style) offers **Edit** (edits in place; shows "edited"), **Change sender** (pick another current member; the message keeps its place and time; no "edited" marker, because it fixes a slip rather than changing the content), and **Delete** (with a confirmation).
+- **Composer:** an auto-growing textarea. Enter sends and Shift+Enter adds a newline; a setting can flip this.
+- **Empty states:** when there are no chats, a first-run prompt offers to create a person or a group.
+- **Narrow screens (< 720px):** one pane at a time. The list shows first; opening a chat shows a back button. In both styles, the rail becomes a bottom tab bar (Chats, People, Settings).
+- **Settings dialog:** theme (System / Light / Dark), chat style (Chat / Workspace, each with a small preview), Enter-to-send, your name and colour, Export / Import, and Delete all data.
+
+### Sender switching
+
+- The "Sending as" chip defaults to Me. Clicking it lists the conversation's members who haven't been deleted.
+- Keyboard: **Alt+↑ / Alt+↓** cycles the sender while the composer has focus.
+- **After each send, the sender resets to Me.** This is the designer's call: switching is rare, so a sticky choice risks sending a run of messages as the wrong person by accident. Opening a different conversation also resets it.
+- When the sender isn't Me, the chip is visibly highlighted (the sender's colour), so the user always knows who they're typing as.
+- A message sent as someone else renders exactly like that person's message (left side, their name and avatar).
+
+### Data safety
+
+- Settings has **Export** (downloads every store as one JSON file) and **Import** (replaces all data after a confirmation; validates the shape first). Browser storage can be cleared, so this is the user's backup.
+- **Delete all data:** clears the database and settings after a typed confirmation.
+- **One tab at a time.** Cross-tab sync is out of scope. On boot, a `BroadcastChannel('practice-chat')` ping checks for another open tab. If there is one, the newer tab shows "Practice Chat is open in another tab", with a "Use here" button that tells the other tab to lock itself. The database's `onversionchange` handler closes the connection and asks the user to reload, so upgrades, imports and deletes are never blocked by a stale tab. (Designer's call.)
+- On boot, call `navigator.storage.persist()` (best effort) so the browser is less likely to evict the data.
+
+### Rendering approach
+
+- `store.js` holds `{ people, conversations, activeConversationId, messagesByConversation, composerSenderId }` and exposes `getState()`, `update(fn)` and `subscribe(fn)`.
+- Each view re-renders its own region when the slices it cares about change. The sidebar re-renders fully; it's small.
+- The message list loads a conversation's messages when it opens. Sending a message appends one node rather than re-rendering the whole list, then scrolls to the bottom (unless the user has scrolled up).
+- User-entered text is only ever inserted through `textContent`. `innerHTML` is never used with data.
+- Icons are inline SVG in the JavaScript and CSS. Nothing is fetched from outside the site.
+
+### Testing
+
+- `tests.html` loads `js/db.js`, `js/repo.js` and `js/store.js` in the browser with a tiny assert helper. It runs against a separate database name (`practice-chat-test`), deleted before each run. It covers: creating people and chats, the single-direct-chat-per-person rule, send updating `lastMessage`, edit, change sender, delete (including the latest message), the group-size rule, soft-deleting a person, and an export→import round trip.
+- A manual UI checklist in the README covers: theme persistence, sender switching and its reset, Enter vs Shift+Enter, the mobile layout, and reloading and finding the data intact.
+
+### Deployment
+
+Pages publishes from the root of the `main` branch. No CI is needed.
+
+## Left to the builder
+
+- Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.
+- Animation and transitions (keep them subtle; turn them off under `prefers-reduced-motion`).
+- Internal function names and module boundaries within the layout above.

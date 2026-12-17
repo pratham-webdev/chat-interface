@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice chat styles</title>
+<style>
+:root{color-scheme:light dark;
+  --ground:light-dark(#e6e7ea,#0a0b0d);
+  --ink:light-dark(#111b21,#e9edef);
+  --ink-2:light-dark(#54656f,#aebac1);
+  --ink-3:light-dark(#8696a0,#7a8890);
+  --panel:light-dark(#ffffff,#111b21);
+  --panel-2:light-dark(#f0f2f5,#1c262d);
+  --line:light-dark(#e3e6e9,#26323a);
+  --shadow:0 1px 2px rgb(0 0 0/.06),0 16px 40px -12px rgb(0 0 0/.25);
+  --c1:light-dark(#d4513b,#ff8a70);--c2:light-dark(#b7791f,#f2b950);--c3:light-dark(#178a64,#4fd1a0);
+  --c4:light-dark(#2271c4,#6cb2ff);--c5:light-dark(#7b55d9,#ad94ff);--c6:light-dark(#c7397f,#ff7ab8);
+  --a1:#ef7a5f;--a2:#e0a63a;--a3:#2ba57b;--a4:#3d8fe0;--a5:#8b6cf0;--a6:#e0609f;--a7:#1fb2b5;
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--ground);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;padding:32px max(4vw,16px) 56px;overflow-x:clip;-webkit-font-smoothing:antialiased}
+svg{display:block;flex:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.intro{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;max-width:1240px;margin-bottom:28px}
+h1{font:700 34px/1.05 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+.intro p{margin:0;color:var(--ink-2);max-width:66ch}
+.seg{display:inline-flex;background:var(--panel);border-radius:999px;padding:4px;box-shadow:var(--shadow)}
+.seg button{border:0;background:none;padding:8px 18px;border-radius:999px;color:var(--ink-2);min-height:36px}
+.seg button.on{background:var(--ink);color:var(--panel)}
+h2{font:700 22px/1.1 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;margin:0 0 4px;letter-spacing:-.01em}
+.sub-h{color:var(--ink-2);margin:0 0 14px;max-width:80ch}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 28px;max-width:1240px;margin:16px 0 52px;color:var(--ink-2);font-size:14px}
+.notes b{color:var(--ink);display:block}
+.k1{--c:var(--c1);--a:var(--a1)}.k2{--c:var(--c2);--a:var(--a2)}.k3{--c:var(--c3);--a:var(--a3)}.k4{--c:var(--c4);--a:var(--a4)}.k5{--c:var(--c5);--a:var(--a5)}.k6{--c:var(--c6);--a:var(--a6)}.k7{--c:var(--a7);--a:var(--a7)}
+.av{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--a);color:#fff;font-weight:650;font-size:16px}
+.av.s{width:32px;height:32px;font-size:12px}
+.av.xs{width:22px;height:22px;font-size:9.5px}
+.frame{max-width:1240px;height:680px;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);display:grid}
+kbd{font:11.5px ui-monospace,Consolas,monospace;background:var(--panel-2);border-radius:5px;padding:1px 5px;color:var(--ink-2)}
+.ib{width:40px;height:40px;border-radius:50%;border:0;background:none;color:var(--ink-2);display:grid;place-items:center}
+.ib:hover{background:var(--panel-2)}
+
+/* ============ A. Chat style ============ */
+.A{grid-template-columns:380px minmax(0,1fr);background:var(--panel);
+  --mine:light-dark(#d5f2e8,#14463d);--theirs:light-dark(#ffffff,#1f2a30);
+  --wall:light-dark(#ece8e1,#0c1317);--accent:light-dark(#128c76,#2fc4a5);--accent-ink:#fff;
+  --doodle:light-dark(rgb(0 0 0/.055),rgb(255 255 255/.035))}
+.A .side{border-right:1px solid var(--line);display:flex;flex-direction:column}
+.A .top{display:flex;align-items:center;padding:14px 16px 8px;gap:4px}
+.A .top h3{flex:1;margin:0;font:700 22px/1 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+.A .search{margin:4px 14px 8px;display:flex;gap:10px;align-items:center;background:var(--panel-2);border-radius:10px;height:38px;padding:0 12px;color:var(--ink-3);font-size:14px}
+.A .chips{display:flex;gap:8px;padding:4px 14px 8px}
+.A .chips span{padding:5px 13px;border-radius:999px;background:var(--panel-2);font-size:13.5px;color:var(--ink-2)}
+.A .chips .on{background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--accent);font-weight:600}
+.A .list{overflow:auto;flex:1}
+.A .cv{display:flex;gap:14px;align-items:center;padding:0 16px;height:72px}
+.A .cv .m{flex:1;border-bottom:1px solid var(--line);height:100%;display:flex;flex-direction:column;justify-content:center}
+.A .cv:hover,.A .cv.on{background:var(--panel-2)}
+.A .cv .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.A .cv .n{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A .cv .tm{font-size:12px;color:var(--ink-3)}
+.A .cv .p{font-size:14px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.A .chat{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:var(--wall);position:relative}
+.A .chat::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 12px 12px,var(--doodle) 2.2px,transparent 2.6px) 0 0/56px 56px,radial-gradient(circle at 40px 38px,var(--doodle) 1.4px,transparent 1.8px) 0 0/56px 56px,linear-gradient(45deg,transparent 46%,var(--doodle) 46%,var(--doodle) 54%,transparent 54%) 28px 6px/14px 14px no-repeat;pointer-events:none}
+.A .head{position:relative;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel-2)}
+.A .head .w{flex:1}.A .head .nm{font-size:16px;font-weight:600}.A .head .sb{font-size:13px;color:var(--ink-2)}
+.A .msgs{position:relative;flex:1;min-height:0;overflow:auto;padding:16px 7% 10px;display:flex;flex-direction:column;gap:2px}
+.A .day{align-self:center;background:var(--panel);color:var(--ink-2);font-size:12.5px;padding:5px 12px;border-radius:8px;margin:12px 0;box-shadow:0 1px .5px rgb(0 0 0/.12)}
+.A .b{position:relative;max-width:65%;align-self:flex-start;background:var(--theirs);padding:6px 9px 7px;border-radius:9px;box-shadow:0 1px .5px rgb(0 0 0/.13)}
+.A .b.me{align-self:flex-end;background:var(--mine)}
+.A .b.first{margin-top:10px}
+.A .b.first:not(.me){border-top-left-radius:0}
+.A .b.first.me{border-top-right-radius:0}
+.A .b.first::before{content:"";position:absolute;top:0;width:9px;height:12px;background:inherit}
+.A .b.first:not(.me)::before{left:-8px;clip-path:polygon(0 0,100% 0,100% 100%)}
+.A .b.first.me::before{right:-8px;clip-path:polygon(0 0,100% 0,0 100%)}
+.A .b .who{font-size:13px;font-weight:600;color:var(--c);margin-bottom:1px}
+.A .b .tm{float:right;font-size:11px;color:var(--ink-3);margin:7px 0 -4px 12px}
+.A .b .tm i{font-style:normal}
+.A .b.hover .act{position:absolute;top:4px;right:4px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:radial-gradient(var(--mine) 50%,transparent);color:var(--ink-2)}
+.A .menu{position:absolute;z-index:5;right:0;top:calc(100% + 4px);background:var(--panel);border-radius:10px;box-shadow:var(--shadow);padding:6px 0;min-width:200px}
+.A .menu div{padding:9px 18px;font-size:14px;display:flex;align-items:center;gap:12px}
+.A .menu div.on{background:var(--panel-2)}
+.A .menu .d{color:var(--c1)}
+.A .comp{position:relative;background:var(--panel-2);padding:8px 14px 10px;display:flex;flex-direction:column;gap:6px}
+.A .as{display:flex;align-items:center;gap:8px;font-size:13px;padding:6px 10px;border-radius:10px;background:var(--panel);border-left:4px solid var(--a)}
+.A .as b{color:var(--c)}
+.A .as .x{margin-left:auto;border:0;background:var(--panel-2);border-radius:999px;padding:3px 11px;font-size:12.5px}
+.A .line{display:flex;align-items:center;gap:8px}
+.A .chip{border:0;background:none;display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;color:var(--ink-2)}
+.A .chip .av{box-shadow:0 0 0 2px var(--panel-2),0 0 0 4px var(--a)}
+.A .in{flex:1;background:var(--panel);border-radius:10px;padding:10px 14px;color:var(--ink-3)}
+.A .send{width:44px;height:44px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+
+/* ============ B. Workspace style ============ */
+.B{grid-template-columns:72px 280px minmax(0,1fr);
+  --rail:light-dark(#17313a,#0b1418);--side:light-dark(#1e3d47,#111d22);--side-ink:#d8e4e8;--side-dim:#9fb4bb;
+  --side-on:light-dark(#3b7f8c,#24525c);--accent:light-dark(#1f7a6c,#36b39d);--accent-ink:#fff;background:var(--side)}
+.B .rail{background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:14px;padding:14px 0}
+.B .ws{width:40px;height:40px;border-radius:11px;background:#e8f1f3;color:#17313a;display:grid;place-items:center;font-weight:800}
+.B .rb{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--side-dim)}
+.B .rb span{width:38px;height:38px;border-radius:10px;display:grid;place-items:center}
+.B .rb.on{color:#fff}.B .rb.on span{background:rgb(255 255 255/.16)}
+.B .rail .sp{flex:1}
+.B .side{color:var(--side-ink);display:flex;flex-direction:column;padding:12px 10px;gap:2px;overflow:auto}
+.B .ttl{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 12px}
+.B .ttl b{font-size:18px}
+.B .ttl button{width:34px;height:34px;border-radius:9px;border:0;background:rgb(255 255 255/.12);color:#fff;display:grid;place-items:center}
+.B .sec{font-size:13.5px;color:var(--side-dim);padding:12px 8px 4px;display:flex;gap:6px;align-items:center}
+.B .it{display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:7px;font-size:14.5px;color:var(--side-dim)}
+.B .it.on{background:var(--side-on);color:#fff}
+.B .it.bold{color:#fff;font-weight:650}
+.B .it .gl{width:20px;text-align:center;opacity:.8}
+.B .it .av{border-radius:5px}
+.B .main{min-height:0;background:var(--panel);display:flex;flex-direction:column;border-radius:10px 0 0 10px;margin:6px 0 6px 0;overflow:hidden}
+.B .head{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.B .head .nm{font-weight:750;font-size:17px;flex:1}
+.B .mem{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;padding:3px 8px 3px 4px;font-size:13px;color:var(--ink-2)}
+.B .mem .av{border-radius:5px;margin-right:-5px;box-shadow:0 0 0 2px var(--panel)}
+.B .mem em{font-style:normal;margin-left:10px}
+.B .msgs{flex:1;min-height:0;overflow:auto;padding:8px 0 10px;display:flex;flex-direction:column}
+.B .day{display:flex;align-items:center;margin:14px 0 6px}
+.B .day::before,.B .day::after{content:"";flex:1;height:1px;background:var(--line)}
+.B .day span{border:1px solid var(--line);border-radius:999px;padding:3px 14px;font-size:13px;font-weight:600;background:var(--panel)}
+.B .m{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 10px;padding:3px 20px}
+.B .m.first{padding-top:8px}
+.B .m:hover,.B .m.hover{background:var(--panel-2)}
+.B .m .av{border-radius:8px;width:38px;height:38px;font-size:13px;grid-row:span 2}
+.B .m .meta{display:flex;align-items:baseline;gap:8px}
+.B .m .meta b{font-weight:750;font-size:15px}
+.B .m .meta span{font-size:12px;color:var(--ink-3)}
+.B .m .meta .you{font-size:11.5px;color:var(--ink-3);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.B .m .tx{line-height:1.46}
+.B .m .tx i{font-style:normal;font-size:12px;color:var(--ink-3)}
+.B .m .gutter{font-size:11px;color:var(--ink-3);text-align:right;padding-top:3px;visibility:hidden}
+.B .m.hover .gutter{visibility:visible}
+.B .bar{position:absolute;right:20px;top:-14px;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 2px 6px rgb(0 0 0/.08);padding:2px}
+.B .bar button{border:0;background:none;width:34px;height:30px;border-radius:7px;display:grid;place-items:center;color:var(--ink-2)}
+.B .bar button.on{background:var(--panel-2);color:var(--ink)}
+.B .pop{position:absolute;right:20px;bottom:calc(100% + 18px);z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:6px;min-width:210px}
+.B .pop .h{font-size:12.5px;color:var(--ink-3);padding:4px 10px}
+.B .pop .i{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:7px;font-size:14px}
+.B .pop .i.on{background:var(--accent);color:#fff}
+.B .pop .i .av{border-radius:5px}
+.B .comp{padding:4px 20px 14px}
+.B .box{border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:10px;overflow:hidden}
+.B .box.as{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}
+.B .as-top{display:flex;align-items:center;gap:8px;padding:7px 12px;font-size:13px;background:color-mix(in srgb,var(--a) 12%,var(--panel));color:var(--ink-2)}
+.B .as-top b{color:var(--c)}
+.B .as-top button{margin-left:auto;border:0;background:none;color:var(--ink);text-decoration:underline;font-size:12.5px}
+.B .in{padding:12px 14px 6px;color:var(--ink-3);min-height:46px}
+.B .tb{display:flex;align-items:center;gap:6px;padding:4px 8px 8px}
+.B .tb .chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:none;border-radius:7px;padding:3px 8px 3px 3px;font-size:13px}
+.B .tb .chip .av{border-radius:5px}
+.B .tb .sp{flex:1}
+.B .tb .hint{font-size:12px;color:var(--ink-3)}
+.B .send{width:36px;height:32px;border-radius:7px;border:0;background:var(--accent);color:#fff;display:grid;place-items:center}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></g></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></g></symbol>
+  <symbol id="i-hdots" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12 3.5 13.9z"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></g></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13"/></g></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></symbol>
+  <symbol id="i-ppl" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.7 3 2.4 3.5 5.2"/></g></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path stroke-linecap="round" d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></g></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18"/></symbol>
+  <symbol id="i-caret" viewBox="0 0 24 24"><path fill="currentColor" d="m7 9 5 6 5-6z"/></symbol>
+</svg>
+
+<div class="intro">
+  <div>
+    <h1>Two chat styles, same conversation</h1>
+    <p>Style A feels like a personal messenger and style B like a team workspace. Both show the same Book club chat, with you writing the next message as Sam. You can pick one, or keep both and switch between them in Settings. The names and messages are sample content.</p>
+  </div>
+  <div class="seg"><button id="t-light" class="on">Light</button><button id="t-dark">Dark</button></div>
+</div>
+
+<h2>A · Chat style</h2>
+<p class="sub-h">Personal and phone-like: tailed bubbles, your messages tinted on the right, a patterned wallpaper behind the chat, and the time tucked inside each bubble.</p>
+<div class="frame A">
+  <aside class="side">
+    <div class="top"><h3>Chats</h3>
+      <button class="ib" title="New chat"><svg width="20" height="20"><use href="#i-pen"/></svg></button>
+      <button class="ib" title="Menu"><svg width="20" height="20"><use href="#i-dots"/></svg></button></div>
+    <div class="search"><svg width="16" height="16"><use href="#i-search"/></svg>Search or start a new chat</div>
+    <div class="chips"><span class="on">All</span><span>Direct</span><span>Groups</span></div>
+    <div class="list" id="a-list"></div>
+  </aside>
+  <section class="chat">
+    <header class="head">
+      <div class="av s k3" style="width:40px;height:40px">BC</div>
+      <div class="w"><div class="nm">Book club</div><div class="sb">Sam Lee, Priya Nair, Tom Wu, You</div></div>
+      <button class="ib"><svg width="19" height="19"><use href="#i-search"/></svg></button>
+      <button class="ib"><svg width="19" height="19"><use href="#i-dots"/></svg></button>
+    </header>
+    <div class="msgs" id="a-msgs"></div>
+    <div class="comp k3">
+      <div class="as"><div class="av xs k3">SL</div>Writing as <b>Sam Lee</b><span style="color:var(--ink-3)">· switches back to you after sending</span><button class="x">Back to me</button></div>
+      <div class="line">
+        <button class="chip" title="Sending as"><div class="av s k3">SL</div><svg width="16" height="16"><use href="#i-down"/></svg></button>
+        <div class="in">Type a message</div>
+        <button class="send"><svg width="20" height="20"><use href="#i-send"/></svg></button>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="notes">
+  <div><b>Best for</b>Friends, dates, family: conversations that feel like texting.</div>
+  <div><b>Your messages</b>Tinted bubbles on the right, so the back-and-forth is easy to follow.</div>
+  <div><b>Message actions</b>Hover a bubble for a small ⌄ menu with Edit, Change sender and Delete.</div>
+  <div><b>Writing as someone</b>A strip in their colour above the message box, with a ring around their avatar.</div>
+</div>
+
+<h2>B · Workspace style</h2>
+<p class="sub-h">Team-like: a coloured sidebar with sections, full-width message rows with a name and time, everyone (you included) aligned left, and a hover toolbar.</p>
+<div class="frame B">
+  <nav class="rail">
+    <div class="ws">P</div>
+    <div class="rb on"><span><svg width="20" height="20"><use href="#i-home"/></svg></span>Chats</div>
+    <div class="rb"><span><svg width="20" height="20"><use href="#i-ppl"/></svg></span>People</div>
+    <div class="sp"></div>
+    <div class="rb"><span><svg width="20" height="20"><use href="#i-gear"/></svg></span>Settings</div>
+    <div class="av s k5" style="border-radius:9px">ME</div>
+  </nav>
+  <aside class="side">
+    <div class="ttl"><b>Practice</b><button title="New chat"><svg width="17" height="17"><use href="#i-pen"/></svg></button></div>
+    <div class="it"><span class="gl"><svg width="16" height="16"><use href="#i-search"/></svg></span>Search</div>
+    <div class="sec"><svg width="12" height="12"><use href="#i-caret"/></svg>Groups</div>
+    <div class="it on"><span class="gl"><svg width="16" height="16"><use href="#i-hash"/></svg></span>Book club</div>
+    <div class="it bold"><span class="gl"><svg width="16" height="16"><use href="#i-hash"/></svg></span>Weekend trip</div>
+    <div class="it"><span class="gl"><svg width="16" height="16"><use href="#i-hash"/></svg></span>Team standup</div>
+    <div class="it" style="opacity:.75"><span class="gl">+</span>New group</div>
+    <div class="sec"><svg width="12" height="12"><use href="#i-caret"/></svg>Direct messages</div>
+    <div id="b-dms"></div>
+    <div class="it" style="opacity:.75"><span class="gl">+</span>Add person</div>
+  </aside>
+  <section class="main">
+    <header class="head">
+      <svg width="18" height="18" style="color:var(--ink-2)"><use href="#i-hash"/></svg>
+      <div class="nm">Book club</div>
+      <div class="mem"><div class="av xs k3">SL</div><div class="av xs k6">PN</div><div class="av xs k4">TW</div><em>4</em></div>
+      <button class="ib"><svg width="19" height="19"><use href="#i-dots"/></svg></button>
+    </header>
+    <div class="msgs" id="b-msgs"></div>
+    <div class="comp">
+      <div class="box as k3">
+        <div class="as-top"><div class="av xs k3" style="border-radius:5px">SL</div>Writing as <b>Sam Lee</b>· switches back to you after sending<button>Back to me</button></div>
+        <div class="in">Message #Book club</div>
+        <div class="tb">
+          <button class="chip"><div class="av xs k3">SL</div>Sam Lee<svg width="13" height="13"><use href="#i-down"/></svg></button>
+          <span class="hint"><kbd>Alt</kbd> <kbd>↑</kbd><kbd>↓</kbd> switch</span>
+          <span class="sp"></span>
+          <span class="hint"><kbd>Shift</kbd> <kbd>Enter</kbd> new line</span>
+          <button class="send"><svg width="17" height="17"><use href="#i-send"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="notes">
+  <div><b>Best for</b>Your manager, teammates, tricky work threads: practising for work chat.</div>
+  <div><b>Your messages</b>Left-aligned like everyone else's, marked with a small "you" tag, like reading back a channel.</div>
+  <div><b>Message actions</b>Hover a row for a toolbar with Edit, Change sender and Delete. A run of messages from one person groups under one name.</div>
+  <div><b>Writing as someone</b>The message box border and header take their colour.</div>
+</div>
+
+<script>
+{
+  const P={me:['ME','Me',5],sam:['SL','Sam Lee',3],priya:['PN','Priya Nair',6],tom:['TW','Tom Wu',4],alex:['AR','Alex Rivera',1],jordan:['JM','Jordan (manager)',4],maya:['MK','Maya K.',6]};
+  const M=[
+    {day:'Yesterday'},
+    ['sam','Has everyone finished it yet?','21:04'],
+    ['priya','Two chapters left, no spoilers please','21:06'],
+    ['me','Same, I’m on the last stretch','21:10'],
+    {day:'Today'},
+    ['tom','Finished at 2am. Regret nothing.','10:31'],
+    ['me','Ok I finished too.','10:37',{hover:1}],
+    ['me','What did everyone think of the ending?','10:38',{edited:1}],
+    ['sam','I cried on the train. Not ashamed.','10:41'],
+    ['sam','Ok fine, chapter 12 was devastating','10:42']
+  ];
+  const convs=[['BC','Book club',3,'10:42','Sam: Ok fine, chapter 12 was devastating',1],['AR','Alex Rivera',1,'09:15','Sounds good, see you Friday!'],['JM','Jordan (manager)',4,'Yesterday','Can we talk about the timeline?'],['WT','Weekend trip',2,'Tue','Priya: I can drive if someone brings snacks'],['MK','Maya K.',6,'Dec 9','haha that’s so true'],['LN','Landlord',7,'Dec 2','You: Thanks, I’ll send it over today.']];
+  const $=id=>document.getElementById(id);
+  $('a-list').innerHTML=convs.map(c=>`<div class="cv${c[5]?' on':''}"><div class="av k${c[2]}">${c[0]}</div><div class="m"><div class="t"><span class="n">${c[1]}</span><span class="tm">${c[3]}</span></div><div class="p">${c[4]}</div></div></div>`).join('');
+  const swap=`<div class="h">Change sender to</div>`+['me','sam','priya','tom'].map(k=>`<div class="i${k==='me'?' on':''}"><div class="av xs k${P[k][2]}">${P[k][0]}</div>${P[k][1]}</div>`).join('');
+  let prev=null,a='';
+  M.forEach((m,i)=>{
+    if(m.day){a+=`<div class="day">${m.day}</div>`;prev=null;return}
+    const [who,tx,tm,o={}]=m,p=P[who],first=who!==prev,me=who==='me';
+    a+=`<div class="b${me?' me':''}${first?' first':''}${o.hover?' hover':''} k${p[2]}">${!me&&first?`<div class="who">${p[1]}</div>`:''}${tx}<span class="tm">${o.edited?'<i>edited </i>':''}${tm}</span>${o.hover?`<span class="act"><svg width="16" height="16"><use href="#i-down"/></svg></span><div class="menu"><div>Edit</div><div class="on">Change sender…</div><div class="d">Delete</div></div>`:''}</div>`;
+    prev=who;
+  });
+  $('a-msgs').innerHTML=a;
+  prev=null;let b='';
+  M.forEach(m=>{
+    if(m.day){b+=`<div class="day"><span>${m.day}</span></div>`;prev=null;return}
+    const [who,tx,tm,o={}]=m,p=P[who],first=who!==prev;
+    b+=`<div class="m${first?' first':''}${o.hover?' hover':''}">${first?`<div class="av k${p[2]}">${p[0]}</div><div class="meta"><b>${p[1]}</b>${who==='me'?'<span class="you">you</span>':''}<span>${tm}</span></div>`:`<div class="gutter">${tm}</div>`}<div class="tx">${tx}${o.edited?' <i>(edited)</i>':''}</div>${o.hover?`<div class="bar"><button title="Edit"><svg width="16" height="16"><use href="#i-pen"/></svg></button><button class="on" title="Change sender"><svg width="16" height="16"><use href="#i-swap"/></svg></button><button title="Delete"><svg width="16" height="16"><use href="#i-trash"/></svg></button></div><div class="pop">${swap}</div>`:''}</div>`;
+    prev=who;
+  });
+  $('b-msgs').innerHTML=b;
+  $('b-dms').innerHTML=['alex','jordan','maya','sam'].map((k,i)=>`<div class="it${i===1?' bold':''}"><div class="av xs k${P[k][2]}">${P[k][0]}</div>${P[k][1]}</div>`).join('');
+  document.querySelectorAll('.msgs').forEach(el=>el.scrollTop=el.scrollHeight);
+  const set=t=>{document.documentElement.dataset.theme=t;$('t-light').classList.toggle('on',t==='light');$('t-dark').classList.toggle('on',t==='dark')};
+  $('t-light').onclick=()=>set('light');$('t-dark').onclick=()=>set('dark');
+}
+</script>
+</body>
+</html>

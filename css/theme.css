@@ -1,0 +1,37 @@
+/* Design tokens. Light/dark via light-dark(); data-theme on <html> forces one. */
+:root {
+  color-scheme: light dark;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+
+  --ground:  light-dark(#e6e7ea, #0a0b0d);
+  --ink:     light-dark(#111b21, #e9edef);
+  --ink-2:   light-dark(#54656f, #aebac1);
+  --ink-3:   light-dark(#7d8b94, #7f8d95);
+  --panel:   light-dark(#ffffff, #111b21);
+  --panel-2: light-dark(#f0f2f5, #1c262d);
+  --panel-3: light-dark(#e4e8ec, #26323a);
+  --line:    light-dark(#e3e6e9, #26323a);
+  --danger:  light-dark(#c62f22, #ff7a6b);
+  --danger-soft: light-dark(#fdeceb, #3a1d1a);
+  --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 16px 40px -12px rgb(0 0 0 / .28);
+  --shadow-s: 0 1px 2px rgb(0 0 0 / .08), 0 4px 12px -4px rgb(0 0 0 / .18);
+
+  /* Defaults; each style overrides. */
+  --accent: light-dark(#128c76, #2fc4a5);
+  --accent-ink: light-dark(#ffffff, #06231d);
+  --accent-soft: light-dark(#dcf3ec, #123a33);
+  --focus: var(--accent);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }
+
+/* Avatar palette: --a is the fill (white text on it), --c is a readable text colour on panels. */
+[data-c="c1"] { --a: #e0664a; --c: light-dark(#c2452f, #ff8a70); }
+[data-c="c2"] { --a: #c98a1e; --c: light-dark(#9a6510, #f2b950); }
+[data-c="c3"] { --a: #22966e; --c: light-dark(#13805a, #4fd1a0); }
+[data-c="c4"] { --a: #2f7fd0; --c: light-dark(#1f66b3, #6cb2ff); }
+[data-c="c5"] { --a: #7b5ce0; --c: light-dark(#6a45cf, #ad94ff); }
+[data-c="c6"] { --a: #d24f8f; --c: light-dark(#b83478, #ff7ab8); }
+[data-c="c7"] { --a: #169fa2; --c: light-dark(#0c7f82, #4fd3d6); }

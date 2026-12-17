@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" data-style="chat">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Practice Chat</title>
+<meta name="description" content="A private, local-only chat app for practising conversations. You write both sides.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23128c76'/%3E%3Cpath d='M24 15.5a8 8 0 0 1-11.6 7.1L7.5 24l1.4-4.6A8 8 0 1 1 24 15.5z' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>
+  // Apply saved theme and chat style before first paint, so the page never flashes.
+  try {
+    var s = JSON.parse(localStorage.getItem('practice-chat:settings') || '{}');
+    var r = document.documentElement;
+    if (s.theme === 'light' || s.theme === 'dark') r.dataset.theme = s.theme;
+    r.dataset.style = s.chatStyle === 'workspace' ? 'workspace' : 'chat';
+  } catch (e) {}
+</script>
+<link rel="stylesheet" href="./css/theme.css">
+<link rel="stylesheet" href="./css/base.css">
+<link rel="stylesheet" href="./css/layout.css">
+<link rel="stylesheet" href="./css/style-chat.css">
+<link rel="stylesheet" href="./css/style-workspace.css">
+</head>
+<body>
+  <div id="app" data-view="list">
+    <nav id="rail" aria-label="Main"></nav>
+    <aside id="sidebar" aria-label="Conversations"></aside>
+    <main id="chat"></main>
+    <nav id="tabbar" aria-label="Main"></nav>
+  </div>
+  <div id="overlay" hidden></div>
+  <noscript><p class="noscript">Practice Chat needs JavaScript to run.</p></noscript>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

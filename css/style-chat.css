@@ -1,0 +1,91 @@
+/* A · Chat style: personal-messenger feel. Everything is scoped to html[data-style="chat"]. */
+:root[data-style="chat"] {
+  --accent: light-dark(#128c76, #2fc4a5);
+  --accent-ink: light-dark(#ffffff, #06231d);
+  --accent-soft: light-dark(#dcf3ec, #123a33);
+  --mine: light-dark(#d5f2e8, #14463d);
+  --theirs: light-dark(#ffffff, #1f2a30);
+  --wall: light-dark(#ece8e1, #0c1317);
+  --doodle: light-dark(rgb(0 0 0 / .055), rgb(255 255 255 / .035));
+}
+
+[data-style="chat"] #sidebar { border-right: 1px solid var(--line); }
+
+/* Filter chips */
+[data-style="chat"] .sb-chips { display: flex; gap: 8px; padding: 2px 14px 8px; flex-wrap: wrap; }
+[data-style="chat"] .fchip { padding: 6px 14px; min-height: 32px; border-radius: 999px; background: var(--panel-2); font-size: 13.5px; color: var(--ink-2); }
+[data-style="chat"] .fchip:hover { background: var(--panel-3); }
+[data-style="chat"] .fchip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+/* Conversation rows */
+[data-style="chat"] .cv { width: 100%; display: flex; gap: 14px; align-items: center; padding: 0 16px; height: 72px; text-align: left; }
+[data-style="chat"] .cv:hover { background: var(--panel-2); }
+[data-style="chat"] .cv.on { background: var(--panel-3); }
+[data-style="chat"] .cv-m { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: center; border-bottom: 1px solid var(--line); gap: 1px; }
+[data-style="chat"] .cv:last-child .cv-m { border-bottom-color: transparent; }
+[data-style="chat"] .cv-t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+[data-style="chat"] .cv-n { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-style="chat"] .cv-tm { font-size: 12px; color: var(--ink-3); flex: none; }
+[data-style="chat"] .cv-p { font-size: 14px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-style="chat"] .cv-p em { font-style: italic; color: var(--ink-3); }
+
+/* Chat pane: patterned wallpaper */
+[data-style="chat"] #chat { background: var(--wall); }
+[data-style="chat"] #chat::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(circle at 12px 12px, var(--doodle) 2.2px, transparent 2.6px) 0 0 / 56px 56px,
+    radial-gradient(circle at 40px 38px, var(--doodle) 1.4px, transparent 1.8px) 0 0 / 56px 56px;
+}
+[data-style="chat"] .ch { background: var(--panel-2); }
+[data-style="chat"] .msgs-inner { padding: 12px 7% 10px; gap: 2px; }
+
+[data-style="chat"] .day { align-self: center; margin: 12px 0; }
+[data-style="chat"] .day span { display: block; background: var(--panel); color: var(--ink-2); font-size: 12.5px; padding: 5px 12px; border-radius: 8px; box-shadow: 0 1px .5px rgb(0 0 0 / .12); }
+
+/* Bubbles */
+[data-style="chat"] .bm { display: flex; max-width: min(65%, 640px); align-self: flex-start; border-radius: 9px; }
+[data-style="chat"] .bm.me { align-self: flex-end; }
+[data-style="chat"] .bm.first { margin-top: 8px; }
+[data-style="chat"] .b {
+  position: relative; background: var(--theirs); padding: 6px 9px 7px; border-radius: 9px;
+  box-shadow: 0 1px .5px rgb(0 0 0 / .13); min-width: 64px;
+}
+[data-style="chat"] .bm.me .b { background: var(--mine); }
+[data-style="chat"] .bm.first:not(.me) .b { border-top-left-radius: 0; }
+[data-style="chat"] .bm.first.me .b { border-top-right-radius: 0; }
+[data-style="chat"] .bm.first .b::before { content: ""; position: absolute; top: 0; width: 9px; height: 12px; background: inherit; }
+[data-style="chat"] .bm.first:not(.me) .b::before { left: -8px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+[data-style="chat"] .bm.first.me .b::before { right: -8px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+[data-style="chat"] .b .who { font-size: 13px; font-weight: 650; color: var(--c); margin-bottom: 1px; overflow-wrap: anywhere; }
+[data-style="chat"] .b .who.deleted { color: var(--ink-3); }
+[data-style="chat"] .b .tm { float: right; font-size: 11px; color: var(--ink-3); margin: 8px 0 -5px 12px; white-space: nowrap; }
+[data-style="chat"] .b .act {
+  position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--ink-2); opacity: 0;
+  background: radial-gradient(var(--theirs) 55%, transparent 72%);
+}
+[data-style="chat"] .bm.me .b .act { background: radial-gradient(var(--mine) 55%, transparent 72%); }
+[data-style="chat"] .bm:hover .act, [data-style="chat"] .bm:focus-within .act, [data-style="chat"] .bm.menu-open .act { opacity: 1; }
+@media (hover: none) { [data-style="chat"] .b .act { opacity: .7; } }
+[data-style="chat"] .bm.menu-open .b { box-shadow: 0 0 0 2px var(--accent-soft), 0 1px .5px rgb(0 0 0 / .13); }
+
+/* Inline edit */
+[data-style="chat"] .bm.editing { max-width: min(85%, 640px); width: 100%; }
+[data-style="chat"] .bm.editing .b { width: 100%; }
+
+/* Composer */
+[data-style="chat"] .composer { background: var(--panel-2); padding: 8px 12px 10px; }
+[data-style="chat"] .box {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "strip strip strip" "chip in send";
+  align-items: end; gap: 6px 8px;
+}
+[data-style="chat"] .as-strip { grid-area: strip; padding: 6px 8px 6px 10px; border-radius: 10px; background: var(--panel); border-left: 4px solid var(--a); }
+[data-style="chat"] .tb { display: contents; }
+[data-style="chat"] .tb .hint, [data-style="chat"] .tb .grow { display: none; }
+[data-style="chat"] .sender-chip { grid-area: chip; height: 44px; padding: 0 4px; border-radius: 999px; }
+[data-style="chat"] .sender-chip:hover { background: var(--panel-3); }
+[data-style="chat"] .sender-chip .sc-n { display: none; }
+[data-style="chat"] .box.as .sender-chip .av { box-shadow: 0 0 0 2px var(--panel-2), 0 0 0 4px var(--a); }
+[data-style="chat"] .composer textarea.in { grid-area: in; background: var(--panel); border-radius: 10px; padding: 11px 14px; min-height: 44px; }
+[data-style="chat"] .send { grid-area: send; width: 44px; height: 44px; border-radius: 50%; }
