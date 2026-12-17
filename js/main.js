@@ -1,0 +1,254 @@
+// Boot sequence and app actions. Views read state from the store and call actions; actions call the repo.
+import { openDB } from './db.js';
+import { createRepo, ME } from './repo.js';
+import { createStore } from './store.js';
+import { loadSettings, saveSettings, clearSettings, applySettings } from './settings.js';
+import { startTabGuard } from './tabguard.js';
+import { h, mount } from './ui/dom.js';
+import { icon } from './ui/icons.js';
+import { activeMembers } from './ui/model.js';
+import { initRail } from './ui/rail.js';
+import { initSidebar } from './ui/sidebar.js';
+import { initChat } from './ui/chat.js';
+
+const WIDE = '(min-width: 720px)';
+
+function sortConvs(list) {
+  return [...list].sort((a, b) => b.updatedAt - a.updatedAt);
+}
+function replaceConv(list, conv) {
+  return sortConvs([...list.filter((c) => c.id !== conv.id), conv]);
+}
+
+function overlay({ title, text, button, onClick, iconName = 'chat' }) {
+  const el = document.getElementById('overlay');
+  mount(el, h('div', { class: 'ov-card', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'ov-title' },
+    h('div', { class: 'ov-icon' }, icon(iconName, 28)),
+    h('h2', { id: 'ov-title' }, title),
+    h('p', null, text),
+    button ? h('button', { class: 'btn primary', onclick: onClick }, button) : null,
+  ));
+  el.hidden = false;
+  el.querySelector('button')?.focus();
+}
+
+function createActions(repo, store) {
+  const get = () => store.getState();
+  const set = (fn) => store.update(fn);
+
+  const actions = {
+    async refreshPeople() {
+      const people = await repo.listPeople();
+      set((s) => { s.people = new Map(people.map((p) => [p.id, p])); });
+    },
+    async refreshConversations() {
+      const conversations = await repo.listConversations();
+      set((s) => { s.conversations = conversations; });
+    },
+
+    async openConversation(id) {
+      if (!id) {
+        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; });
+        return;
+      }
+      const conv = await repo.markOpened(id);
+      if (!conv) { await actions.openConversation(null); return; }
+      const messages = await repo.listMessages(id);
+      set((s) => {
+        s.activeId = id;
+        s.messages = messages;
+        s.conversations = replaceConv(s.conversations, conv);
+        s.senderId = ME;
+        s.view = 'chat';
+      });
+      actions.setSettings({ lastConversationId: id });
+    },
+    back() {
+      set((s) => { s.view = 'list'; });
+    },
+
+    async send(text) {
+      const { activeId, senderId } = get();
+      const { message, conversation } = await repo.sendMessage(activeId, senderId, text);
+      set((s) => {
+        if (s.activeId === conversation.id) s.messages = [...s.messages, message];
+        s.conversations = replaceConv(s.conversations, conversation);
+        s.senderId = ME;
+      });
+      return message;
+    },
+    setSender(id) {
+      set((s) => { s.senderId = id; });
+    },
+    cycleSender(dir) {
+      const s = get();
+      const conv = s.conversations.find((c) => c.id === s.activeId);
+      if (!conv) return;
+      const ids = activeMembers(conv, s.people).map((p) => p.id);
+      if (ids.length < 2) return;
+      const i = Math.max(0, ids.indexOf(s.senderId));
+      actions.setSender(ids[(i + dir + ids.length) % ids.length]);
+    },
+
+    async editMessage(id, text) {
+      const { message, conversation } = await repo.editMessage(id, text);
+      set((s) => {
+        s.messages = s.messages.map((m) => (m.id === id ? message : m));
+        s.conversations = replaceConv(s.conversations, conversation);
+      });
+    },
+    async changeSender(id, senderId) {
+      const { message, conversation } = await repo.changeSender(id, senderId);
+      set((s) => {
+        s.messages = s.messages.map((m) => (m.id === id ? message : m));
+        s.conversations = replaceConv(s.conversations, conversation);
+      });
+    },
+    async deleteMessage(id) {
+      const { conversation } = await repo.deleteMessage(id);
+      set((s) => {
+        s.messages = s.messages.filter((m) => m.id !== id);
+        s.conversations = replaceConv(s.conversations, conversation);
+      });
+    },
+
+    async startDirect(personId) {
+      const conv = await repo.openDirect(personId);
+      set((s) => { s.conversations = replaceConv(s.conversations, conv); });
+      await actions.openConversation(conv.id);
+      return conv;
+    },
+    async createGroup(data) {
+      const conv = await repo.createGroup(data);
+      set((s) => { s.conversations = replaceConv(s.conversations, conv); });
+      await actions.openConversation(conv.id);
+      return conv;
+    },
+    async updateGroup(id, patch) {
+      const conv = await repo.updateGroup(id, patch);
+      set((s) => {
+        s.conversations = replaceConv(s.conversations, conv);
+        if (s.activeId === id && !conv.memberIds.includes(s.senderId)) s.senderId = ME;
+      });
+      return conv;
+    },
+    async deleteConversation(id) {
+      await repo.deleteConversation(id);
+      const wasActive = get().activeId === id;
+      set((s) => { s.conversations = s.conversations.filter((c) => c.id !== id); });
+      if (wasActive) await actions.openConversation(null);
+      if (loadSettings().lastConversationId === id) actions.setSettings({ lastConversationId: null });
+    },
+
+    async savePerson({ id, name, color, about }) {
+      const person = id ? await repo.updatePerson(id, { name, color, about }) : await repo.createPerson({ name, color, about });
+      set((s) => { s.people = new Map(s.people).set(person.id, person); });
+      return person;
+    },
+    async deletePerson(id) {
+      const person = await repo.softDeletePerson(id);
+      set((s) => {
+        s.people = new Map(s.people).set(person.id, person);
+        if (s.senderId === id) s.senderId = ME;
+      });
+    },
+
+    setSettings(patch) {
+      const next = saveSettings(patch);
+      applySettings(next);
+      set((s) => { s.settings = next; });
+      return next;
+    },
+
+    async exportData() {
+      const data = await repo.exportAll();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const a = h('a', { href: URL.createObjectURL(blob), download: `practice-chat-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      return { people: data.people.length, conversations: data.conversations.length, messages: data.messages.length };
+    },
+    async importData(file) {
+      let data;
+      try { data = JSON.parse(await file.text()); } catch { throw Object.assign(new Error('Not JSON'), { code: 'INVALID_IMPORT' }); }
+      const counts = await repo.importAll(data);
+      await repo.ensureMe();
+      await actions.refreshPeople();
+      await actions.refreshConversations();
+      await actions.openConversation(null);
+      actions.setSettings({ lastConversationId: null });
+      return counts;
+    },
+    async wipeAll() {
+      await repo.wipe();
+      clearSettings();
+      location.reload();
+    },
+
+    setFilter(filter) { set((s) => { s.filter = filter; }); },
+    setQuery(query) { set((s) => { s.query = query; }); },
+  };
+  return actions;
+}
+
+async function boot() {
+  const settings = loadSettings();
+  applySettings(settings);
+
+  let repo;
+  try {
+    const db = await openDB();
+    repo = createRepo(db);
+    await repo.ensureMe();
+  } catch (e) {
+    console.error(e);
+    overlay({
+      iconName: 'x',
+      title: 'Storage is unavailable',
+      text: "Practice Chat keeps your chats in this browser's storage (IndexedDB), and it's turned off or blocked here. Try a normal (non-private) window, or allow site data for this page.",
+    });
+    return;
+  }
+  navigator.storage?.persist?.().catch(() => {});
+
+  const store = createStore({
+    people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME,
+    filter: 'all', query: '', view: 'list', settings,
+  });
+  const actions = createActions(repo, store);
+  const app = { repo, store, actions };
+  window.__practiceChat = app; // handy for debugging in devtools
+
+  await actions.refreshPeople();
+  await actions.refreshConversations();
+
+  const appEl = document.getElementById('app');
+  store.subscribe((s) => { appEl.dataset.view = s.view; });
+  initRail(app);
+  initSidebar(app);
+  initChat(app);
+
+  const last = settings.lastConversationId;
+  if (last && matchMedia(WIDE).matches && store.getState().conversations.some((c) => c.id === last)) {
+    await actions.openConversation(last);
+  }
+
+  const guard = startTabGuard(() => overlay({
+    title: 'Open in another tab',
+    text: 'Practice Chat is already open in another tab. Use it there, or switch to this tab instead.',
+    button: 'Use here',
+    onClick: () => { guard.take(); location.reload(); },
+  }));
+  addEventListener('practice-chat:stale', () => overlay({
+    title: 'Please reload',
+    text: 'Your data was changed in another tab. Reload to see the latest version.',
+    button: 'Reload',
+    onClick: () => location.reload(),
+  }));
+}
+
+boot();
