@@ -1,0 +1,107 @@
+// Settings: theme, chat style, Enter-to-send, profile, backup, delete everything.
+import { h, mount, avatarEl } from './dom.js';
+import { icon } from './icons.js';
+import { openDialog, confirmDialog } from './dialogs.js';
+import { openPersonForm } from './dlg-people.js';
+import { ME } from '../repo.js';
+import { toast, toastError } from './toast.js';
+
+function pressedGroup(container, attr, value) {
+  for (const b of container.children) b.setAttribute('aria-pressed', String(b.dataset[attr] === value));
+}
+
+export function openSettings(app) {
+  const { store, actions } = app;
+  const s0 = store.getState();
+
+  const theme = h('div', { class: 'segc', role: 'group', 'aria-label': 'Theme' },
+    [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, label]) =>
+      h('button', { type: 'button', dataset: { v }, onclick: () => { actions.setSettings({ theme: v }); pressedGroup(theme, 'v', v); } }, label)));
+  pressedGroup(theme, 'v', s0.settings.theme);
+
+  const card = (v, title, desc, preview) => h('button', { class: 'style-card', type: 'button', dataset: { v },
+    onclick: () => { actions.setSettings({ chatStyle: v }); pressedGroup(styles, 'v', v); } }, preview, h('b', null, title), h('span', null, desc));
+  const styles = h('div', { class: 'style-cards', role: 'group', 'aria-label': 'Chat style' },
+    card('chat', 'Chat', 'Bubbles, like a personal messenger', h('div', { class: 'pv pv-chat', 'aria-hidden': 'true' }, h('i'), h('i', { class: 'me' }), h('i'))),
+    card('workspace', 'Workspace', 'Rows with names, like a team tool', h('div', { class: 'pv pv-ws', 'aria-hidden': 'true' },
+      h('div', null, h('em', { dataset: { c: 'c3' } }), h('i', { class: 'n' }), h('i')),
+      h('div', null, h('em', { dataset: { c: 'c5' } }), h('i', { class: 'n' }), h('i')),
+      h('div', null, h('em', { dataset: { c: 'c1' } }), h('i', { class: 'n' }), h('i')))));
+  pressedGroup(styles, 'v', s0.settings.chatStyle);
+
+  const enter = h('input', { type: 'checkbox', checked: s0.settings.enterToSend, onchange: (e) => actions.setSettings({ enterToSend: e.target.checked }) });
+
+  const profile = h('div', { class: 'row-between' });
+  const paintProfile = (s) => {
+    const me = s.people.get(ME);
+    mount(profile,
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', minWidth: '0' } }, avatarEl(me, 'm'),
+        h('div', { class: 'prow-m' }, h('div', { class: 'prow-n' }, me.name), h('div', { class: 'prow-a' }, 'Shown on your messages'))),
+      h('button', { class: 'btn btn-s', type: 'button', onclick: () => openPersonForm(app, store.getState().people.get(ME)) }, 'Edit'));
+  };
+  paintProfile(s0);
+  const unsub = store.subscribe(paintProfile);
+
+  const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const ok = await confirmDialog({
+      title: 'Replace everything?',
+      message: `Importing “${f.name}” replaces all your current people, chats and messages with the ones in the backup. Export first if you want to keep what you have.`,
+      confirm: 'Replace', danger: true,
+    });
+    if (!ok) return;
+    try {
+      const n = await actions.importData(f);
+      toast(`Imported ${n.conversations} chat${n.conversations === 1 ? '' : 's'} and ${n.messages} message${n.messages === 1 ? '' : 's'}.`);
+    } catch (err) { toastError(err); }
+  } });
+
+  async function exportNow() {
+    try {
+      const n = await actions.exportData();
+      toast(`Exported ${n.conversations} chat${n.conversations === 1 ? '' : 's'}.`);
+    } catch (e) { toastError(e); }
+  }
+
+  async function deleteEverything() {
+    const input = h('input', { class: 'ip', type: 'text', autocomplete: 'off', placeholder: 'DELETE', 'aria-label': 'Type DELETE to confirm' });
+    await openDialog({
+      title: 'Delete all data?',
+      body: (api) => {
+        input.addEventListener('input', () => api.setDisabled(1, input.value.trim() !== 'DELETE'));
+        return [h('p', { class: 'dlg-msg' }, 'This permanently deletes every person, chat and message in this browser, and resets your settings. It can’t be undone. Type DELETE to confirm.'), input];
+      },
+      actions: [
+        { label: 'Cancel' },
+        { label: 'Delete everything', kind: 'danger solid', disabled: true, disabledWhen: () => input.value.trim() !== 'DELETE', run: () => actions.wipeAll() },
+      ],
+    });
+  }
+
+  return openDialog({
+    title: 'Settings',
+    wide: true,
+    body: [
+      h('div', { class: 'dlg-section' }, h('h3', null, 'Theme'), theme),
+      h('div', { class: 'dlg-section' }, h('h3', null, 'Chat style'), styles),
+      h('div', { class: 'dlg-section' },
+        h('h3', null, 'Messages'),
+        h('label', { class: 'switch' }, h('span', null, 'Press Enter to send', h('br'), h('span', { class: 'f-help' }, 'When off, Enter adds a new line and Ctrl/⌘+Enter sends.')), enter)),
+      h('div', { class: 'dlg-section' }, h('h3', null, 'You'), profile),
+      h('div', { class: 'dlg-section' },
+        h('h3', null, 'Backup'),
+        h('p', { class: 'f-help' }, 'Your chats live only in this browser. Export a backup file now and then; clearing site data deletes them.'),
+        h('div', { class: 'btn-row' },
+          h('button', { class: 'btn btn-s', type: 'button', onclick: exportNow }, icon('download', 16), 'Export'),
+          h('button', { class: 'btn btn-s', type: 'button', onclick: () => file.click() }, icon('upload', 16), 'Import…'),
+          file)),
+      h('div', { class: 'dlg-section' },
+        h('h3', null, 'Danger zone'),
+        h('div', null, h('button', { class: 'btn btn-s danger', type: 'button', onclick: deleteEverything }, icon('trash', 16), 'Delete all data…'))),
+    ],
+    actions: [{ label: 'Done', kind: 'primary' }],
+  }).finally(unsub);
+}
+
