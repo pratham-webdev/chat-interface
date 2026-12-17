@@ -93,3 +93,10 @@ kbd { font: 11px var(--mono); background: var(--panel-2); border: 1px solid var(
   .ch { padding-left: 4px; }
   .hint { display: none !important; }
 }
+
+/* Inline message editing */
+.edit-box { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.edit-box .edit-ta { min-height: 44px; font-size: 15px; resize: none; background: var(--panel); }
+.edit-x { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex-wrap: wrap; font-size: 12.5px; }
+.edit-x .muted { margin-right: auto; }
+q.quote { display: block; margin: 4px 0 2px; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--panel-2); border-radius: 0 8px 8px 0; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; quotes: none; }
