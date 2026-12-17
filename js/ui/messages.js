@@ -18,7 +18,7 @@ function bubble(m, p, { first, last, group }) {
   const me = m.senderId === ME;
   return h('div', {
     class: `msg bm${me ? ' me' : ''}${first ? ' first' : ''}${last ? ' last' : ''}`,
-    dataset: { id: m.id, c: p.color }, tabindex: '0',
+    dataset: { id: m.id, c: p.color }, tabindex: '-1',
   },
   h('div', { class: 'b' },
     !me && group && first ? h('div', { class: `who${p.deletedAt ? ' deleted' : ''}` }, nameOf(p)) : null,
@@ -31,7 +31,7 @@ function row(m, p, { first }) {
   const me = m.senderId === ME;
   const tool = (act, ic, label, cls = '') => h('button', { class: cls, type: 'button', tabindex: '-1', title: label, 'aria-label': label, dataset: { act } }, icon(ic, 16));
   return h('div', {
-    class: `msg rm${first ? ' first' : ''}${me ? ' me' : ''}`, dataset: { id: m.id }, tabindex: '0',
+    class: `msg rm${first ? ' first' : ''}${me ? ' me' : ''}`, dataset: { id: m.id }, tabindex: '-1',
   },
   first ? avatarEl(p, 'm') : h('span', { class: 'gutter', title: fullTime(m.createdAt) }, clock(m.createdAt)),
   h('div', { class: 'rm-body' },
@@ -67,4 +67,15 @@ export function renderMessages(container, { messages, people, conv, style }) {
     nodes.push(style === 'workspace' ? row(m, p, { first }) : bubble(m, p, { first, last, group }));
   });
   mount(container, nodes);
+  // Roving tabindex: the message list is one Tab stop; arrow keys move between messages.
+  const msgs = container.querySelectorAll('.msg');
+  if (msgs.length) msgs[msgs.length - 1].tabIndex = 0;
+}
+
+/** Make node the list's single Tab stop and focus it. */
+export function focusMessage(container, node) {
+  if (!node) return;
+  for (const m of container.querySelectorAll('.msg[tabindex="0"]')) m.tabIndex = -1;
+  node.tabIndex = 0;
+  node.focus({ preventScroll: false });
 }

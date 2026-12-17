@@ -1,7 +1,7 @@
 /* B · Workspace style: team-tool feel. Everything is scoped to html[data-style="workspace"]. */
 :root[data-style="workspace"] {
   --accent: light-dark(#1f7a6c, #36b39d);
-  --accent-ink: #ffffff;
+  --accent-ink: light-dark(#ffffff, #06231d);
   --accent-soft: light-dark(#ddefeb, #173a35);
   --rail-bg: light-dark(#17313a, #0b1418);
   --side-bg: light-dark(#1e3d47, #111d22);
@@ -51,6 +51,8 @@
 [data-style="workspace"] .it .av { border-radius: 5px; }
 [data-style="workspace"] .it-add { opacity: .8; }
 [data-style="workspace"] .sb-empty { color: var(--side-dim); }
+[data-style="workspace"] #sidebar .muted { color: var(--side-dim); }
+[data-style="workspace"] #sidebar .it.on .muted { color: rgb(255 255 255 / .82); }
 [data-style="workspace"] .sb-empty .btn { background: rgb(255 255 255 / .12); color: #fff; }
 
 /* Main pane */
@@ -92,7 +94,8 @@
 [data-style="workspace"] .bar button { width: 34px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: var(--ink-2); }
 [data-style="workspace"] .bar button:hover { background: var(--panel-2); color: var(--ink); }
 [data-style="workspace"] .bar button.del:hover { color: var(--danger); }
-@media (hover: none) { [data-style="workspace"] .bar { visibility: visible; opacity: .85; top: 2px; } }
+/* Touch: no hover, so a tap on the row opens the menu instead. */
+@media (hover: none) { [data-style="workspace"] .bar { display: none; } }
 
 /* Composer */
 [data-style="workspace"] .composer { padding: 4px 20px 16px; }

@@ -60,14 +60,17 @@
 [data-style="chat"] .b .who { font-size: 13px; font-weight: 650; color: var(--c); margin-bottom: 1px; overflow-wrap: anywhere; }
 [data-style="chat"] .b .who.deleted { color: var(--ink-3); }
 [data-style="chat"] .b .tm { float: right; font-size: 11px; color: var(--ink-3); margin: 8px 0 -5px 12px; white-space: nowrap; }
+/* The actions button sits beside the bubble (not over its text): right of theirs, left of mine. */
 [data-style="chat"] .b .act {
-  position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; border-radius: 50%;
+  position: absolute; top: 50%; translate: 0 -50%; right: -34px; width: 28px; height: 28px; border-radius: 50%;
   display: grid; place-items: center; color: var(--ink-2); opacity: 0;
-  background: radial-gradient(var(--theirs) 55%, transparent 72%);
+  background: var(--panel); box-shadow: 0 1px 2px rgb(0 0 0 / .14);
 }
-[data-style="chat"] .bm.me .b .act { background: radial-gradient(var(--mine) 55%, transparent 72%); }
+[data-style="chat"] .bm.me .b .act { right: auto; left: -34px; }
 [data-style="chat"] .bm:hover .act, [data-style="chat"] .bm:focus-within .act, [data-style="chat"] .bm.menu-open .act { opacity: 1; }
-@media (hover: none) { [data-style="chat"] .b .act { opacity: .7; } }
+[data-style="chat"] .bm.editing .act { display: none; }
+/* Touch: no hover, so a tap on the bubble opens the menu instead. */
+@media (hover: none) { [data-style="chat"] .b .act { display: none; } }
 [data-style="chat"] .bm.menu-open .b { box-shadow: 0 0 0 2px var(--accent-soft), 0 1px .5px rgb(0 0 0 / .13); }
 
 /* Inline edit */

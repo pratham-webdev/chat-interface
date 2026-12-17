@@ -5,6 +5,9 @@ import { openPopover } from './popover.js';
 import { ME } from '../repo.js';
 import { activeMembers, convDisplay, firstName, isReadOnly, personOf } from './model.js';
 import { toastError } from './toast.js';
+import { openChatDetails } from './dlg-group.js';
+
+const clip = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -49,12 +52,16 @@ export function createComposer(app, { text = '' } = {}) {
     const s = store.getState();
     const conv = s.conversations.find((c) => c.id === s.activeId);
     if (!conv) return;
-    openPopover(chip, activeMembers(conv, s.people).map((p) => ({
+    const members = activeMembers(conv, s.people);
+    const items = members.map((p) => ({
       label: p.id === ME ? `${p.name} (you)` : p.name,
       avatar: p,
       checked: p.id === s.senderId,
       onSelect: () => { actions.setSender(p.id); ta.focus(); },
-    })), { title: 'Write as', align: 'start' });
+    }));
+    // Everyone else in this group was deleted: offer a way forward instead of a one-item menu.
+    if (members.length < 2 && conv.type === 'group') items.push('sep', { label: 'Add people…', icon: 'plus', onSelect: () => openChatDetails(app, conv.id) });
+    openPopover(chip, items, { title: 'Write as', align: 'start' });
   }
 
   ta.addEventListener('input', autosize);
@@ -100,7 +107,7 @@ export function createComposer(app, { text = '' } = {}) {
     mount(chip, avatarEl(sender, 'xs'), h('span', { class: 'sc-n' }, other ? sender.name : 'Me'), icon('down', 14));
     chip.setAttribute('aria-label', `Writing as ${other ? sender.name : 'you'}. Change who you're writing as`);
     chip.title = `Writing as ${other ? sender.name : 'you'} (Alt+↑/↓ to switch)`;
-    ta.placeholder = other ? `Message ${d.name} as ${firstName(sender.name)}` : `Message ${d.group && s.settings.chatStyle === 'workspace' ? '#' : ''}${d.name}`;
+    ta.placeholder = other ? `Message as ${clip(firstName(sender.name), 16)}` : `Message ${d.group && s.settings.chatStyle === 'workspace' ? '#' : ''}${clip(d.name)}`;
     const sendKeys = s.settings.enterToSend ? [h('kbd', null, 'Shift'), ' ', h('kbd', null, 'Enter'), ' new line'] : [h('kbd', null, isMac ? '⌘' : 'Ctrl'), ' ', h('kbd', null, 'Enter'), ' send'];
     mount(hint, h('kbd', null, 'Alt'), ' ', h('kbd', null, '↑'), h('kbd', null, '↓'), ' switch sender · ', sendKeys);
     autosize();

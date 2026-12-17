@@ -65,18 +65,25 @@ function groupDialog(app, conv) {
   const note = h('p', { class: 'f-help' });
   let api;
 
-  const valid = () => !!name.value.trim() && members.size >= 2;
+  const original = [...members].sort().join();
+  // Only people who still exist count towards the 2-person minimum; deleted members can always be removed.
+  const activeCount = () => [...members].filter((id) => !personOf(store(app).people, id).deletedAt).length;
+  const changed = () => [...members].sort().join() !== original;
+  const valid = () => !!name.value.trim() && (!changed() || activeCount() >= 2);
   const sync = () => {
     const people = store(app).people;
-    const canRemove = members.size > 2;
-    mount(note, canRemove ? '' : 'A group needs at least 2 other people, so you can’t remove anyone right now.');
+    const n = activeCount();
+    const canRemoveActive = n > 2;
+    mount(note, n < 2
+      ? 'A group needs at least 2 other people. Add someone to save member changes.'
+      : canRemoveActive ? '' : 'A group needs at least 2 other people, so you can’t remove anyone right now.');
     const me = people.get(ME);
     mount(memberList,
       h('div', { class: 'prow' }, avatarEl(me, 's'), h('div', { class: 'prow-m' }, h('div', { class: 'prow-n' }, me.name, h('span', { class: 'muted' }, ' (you)')))),
-      [...members].map((id) => personOf(people, id)).map((p) => h('div', { class: 'prow' },
+      [...members].map((id) => personOf(people, id)).map((p) => { const canRemove = !!p.deletedAt || canRemoveActive; return h('div', { class: 'prow' },
         avatarEl(p, 's'),
         h('div', { class: 'prow-m' }, h('div', { class: 'prow-n' }, p.name, p.deletedAt ? h('span', { class: 'muted' }, ' (deleted)') : null)),
-        h('button', { class: 'icon-btn', type: 'button', disabled: !canRemove, title: canRemove ? `Remove ${p.name}` : 'A group needs at least 2 other people', 'aria-label': `Remove ${p.name}`, onclick: () => { members.delete(p.id); sync(); } }, icon('x', 17)))));
+        h('button', { class: 'icon-btn', type: 'button', disabled: !canRemove, title: canRemove ? `Remove ${p.name}` : 'A group needs at least 2 other people', 'aria-label': `Remove ${p.name}`, onclick: () => { members.delete(p.id); sync(); } }, icon('x', 17))); }));
     const addable = [...people.values()].filter((p) => p.id !== ME && !p.deletedAt && !members.has(p.id))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
     mount(addList, addable.length
@@ -86,6 +93,7 @@ function groupDialog(app, conv) {
     api?.setDisabled(1, !valid());
   };
   name.addEventListener('input', () => api?.setDisabled(1, !valid()));
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); api?.submit(); } });
   sync();
 
   return openDialog({

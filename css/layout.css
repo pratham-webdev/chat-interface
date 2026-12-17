@@ -50,7 +50,7 @@
 .box.as .as-strip { display: flex; }
 .as-strip b { color: var(--c); }
 .as-strip .as-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.as-strip .back-me { margin-left: auto; flex: none; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 600; background: var(--panel); color: var(--ink); min-height: 30px; }
+.as-strip .back-me { margin-left: auto; flex: none; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 600; background: var(--panel-2); color: var(--ink); min-height: 30px; }
 .as-strip .back-me:hover { background: var(--panel-3); }
 .sender-chip { display: flex; align-items: center; gap: 6px; flex: none; color: var(--ink-2); }
 .sender-chip .sc-n { color: var(--ink); font-weight: 550; font-size: 13.5px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
@@ -72,7 +72,15 @@ kbd { font: 11px var(--mono); background: var(--panel-2); border: 1px solid var(
 .ce-art i:nth-child(4) { right: 16px; top: 67px; width: 46px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent-ink) 55%, transparent); }
 
 /* ---------- Narrow screens: one pane at a time + bottom tab bar ---------- */
+@media (max-width: 959.98px) and (min-width: 720px) {
+  #app { --side-w: 300px; }
+  [data-style="workspace"] #app { --side-w: 240px; }
+}
 @media (max-width: 719.98px) {
+  /* 16px stops iOS zooming into fields; 44px touch targets. */
+  input, textarea, select { font-size: 16px !important; }
+  .icon-btn, .ch .back, .ch-more, .btn { min-height: 44px; min-width: 44px; }
+  .pop-i { min-height: 44px; }
   #app {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;

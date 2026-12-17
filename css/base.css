@@ -38,7 +38,7 @@ h1, h2, h3, p { margin: 0; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); }
 .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
 .btn.danger { background: var(--danger-soft); color: var(--danger); }
-.btn.danger.solid { background: var(--danger); color: #fff; }
+.btn.danger.solid { background: var(--danger); color: light-dark(#fff, #2a0c08); }
 .btn-s { min-height: 34px; padding: 0 12px; border-radius: 9px; font-size: 13.5px; }
 .link { color: var(--accent); font-weight: 600; padding: 6px 0; }
 .link:hover { text-decoration: underline; }
@@ -112,7 +112,7 @@ dialog.dlg[open] { display: flex; flex-direction: column; }
 dialog.dlg.wide { width: min(560px, calc(100vw - 24px)); }
 dialog.dlg::backdrop { background: rgb(8 12 16 / .5); }
 .dlg-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 20px 6px 24px; }
-.dlg-h h2 { font: 700 21px/1.15 var(--font-display); letter-spacing: -.01em; }
+.dlg-h h2 { font: 700 21px/1.15 var(--font-display); letter-spacing: -.01em; overflow-wrap: anywhere; min-width: 0; }
 .dlg-b { padding: 10px 24px 6px; display: flex; flex-direction: column; gap: 18px; overflow: auto; }
 .dlg-err { padding: 0 24px; }
 .dlg-f { display: flex; gap: 10px; padding: 16px 24px 22px; }

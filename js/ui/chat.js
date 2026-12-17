@@ -1,5 +1,5 @@
 // The chat pane: empty state, header, message list and composer.
-import { h, mount, avatarEl } from './dom.js';
+import { h, mount, avatarEl, refocus } from './dom.js';
 import { icon } from './icons.js';
 import { ME } from '../repo.js';
 import { convDisplay, memberNames, personOf } from './model.js';
@@ -41,14 +41,17 @@ export function initChat(app) {
       : d.deleted ? 'This person was deleted' : (d.other.about || 'Direct chat');
     const details = () => openChatDetails(app, conv.id);
     return [
-      h('button', { class: 'icon-btn back', type: 'button', 'aria-label': 'Back to chats', onclick: () => actions.back() }, icon('back', 20)),
+      h('button', { class: 'icon-btn back', type: 'button', 'aria-label': 'Back to chats', dataset: { fk: 'ch-back' }, onclick: () => {
+        actions.back();
+        setTimeout(() => refocus(`cv-${conv.id}`), 0); // land on the chat you just left
+      } }, icon('back', 20)),
       ws && d.group ? h('span', { class: 'ch-av', 'aria-hidden': 'true' }, icon('hash', 18)) : avatarEl(d, ws ? 's' : 'm'),
-      h('button', { class: 'ch-who', type: 'button', onclick: details, title: 'Chat details' },
+      h('button', { class: 'ch-who', type: 'button', onclick: details, title: 'Chat details', dataset: { fk: 'ch-who' } },
         h('span', { class: 'ch-name' }, d.name, d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null),
         h('span', { class: 'ch-sub' }, sub)),
-      d.group ? h('button', { class: 'ch-stack', type: 'button', onclick: details, 'aria-label': `${conv.memberIds.length} members` },
+      d.group ? h('button', { class: 'ch-stack', type: 'button', onclick: details, dataset: { fk: 'ch-stack' }, 'aria-label': `${conv.memberIds.length} members` },
         others.slice(0, 3).map((p) => avatarEl(p, 'xs')), h('span', { class: 'n' }, String(conv.memberIds.length))) : null,
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Chat details', title: 'Chat details', onclick: details }, icon('dots', 20)),
+      h('button', { class: 'icon-btn ch-more', type: 'button', 'aria-label': 'Chat details', title: 'Chat details', dataset: { fk: 'ch-more' }, onclick: details }, icon('dots', 20)),
     ];
   }
 
@@ -59,7 +62,15 @@ export function initChat(app) {
     const msgs = h('div', { class: 'msgs', role: 'log', 'aria-label': 'Messages', tabindex: '-1' }, inner);
     const composer = createComposer(app, { text: keepText });
     mount(root, head, msgs, composer.el);
-    refs = { convId: s.activeId, head, msgs, inner, composer, count: -1 };
+    refs?.ro?.disconnect();
+    // When the composer grows (long draft, "Writing as" strip) or the window resizes,
+    // stay pinned to the newest message if you were already at the bottom.
+    let pinned = true;
+    msgs.addEventListener('scroll', () => { pinned = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < NEAR_BOTTOM; }, { passive: true });
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (pinned) msgs.scrollTop = msgs.scrollHeight; }) : null;
+    ro?.observe(msgs);
+    ro?.observe(composer.el);
+    refs = { convId: s.activeId, head, msgs, inner, composer, count: -1, ro };
     attachMessageActions(app, msgs, () => paint(store.getState(), true));
     prev = {};
   }
@@ -82,6 +93,7 @@ export function initChat(app) {
     if (!s.activeId) {
       if (built !== 'empty' || prev.hasChats !== s.conversations.length > 0) {
         built = 'empty';
+        refs?.ro?.disconnect();
         refs = null;
         prev = { hasChats: s.conversations.length > 0 };
         mount(root, emptyState());

@@ -3,7 +3,7 @@ import { openDB } from './db.js';
 import { createRepo, ME } from './repo.js';
 import { createStore } from './store.js';
 import { loadSettings, saveSettings, clearSettings, applySettings } from './settings.js';
-import { startTabGuard } from './tabguard.js';
+import { acquireTab } from './tabguard.js';
 import { h, mount } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { activeMembers } from './ui/model.js';
@@ -12,6 +12,7 @@ import { initSidebar } from './ui/sidebar.js';
 import { initChat } from './ui/chat.js';
 
 const WIDE = '(min-width: 720px)';
+const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 
 function sortConvs(list) {
   return [...list].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -29,12 +30,14 @@ function overlay({ title, text, button, onClick, iconName = 'chat' }) {
     button ? h('button', { class: 'btn primary', onclick: onClick }, button) : null,
   ));
   el.hidden = false;
+  document.getElementById('app').inert = true; // nothing behind the overlay is reachable, even by keyboard
   el.querySelector('button')?.focus();
 }
 
 function createActions(repo, store) {
   const get = () => store.getState();
   const set = (fn) => store.update(fn);
+  let openSeq = 0; // the latest openConversation wins; deletes cancel in-flight opens
 
   const actions = {
     async refreshPeople() {
@@ -47,17 +50,20 @@ function createActions(repo, store) {
     },
 
     async openConversation(id) {
+      const seq = ++openSeq;
       if (!id) {
         set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; });
         return;
       }
       const conv = await repo.markOpened(id);
+      if (seq !== openSeq) return;
       if (!conv) { await actions.openConversation(null); return; }
       const messages = await repo.listMessages(id);
+      if (seq !== openSeq) return;
       set((s) => {
         s.activeId = id;
         s.messages = messages;
-        s.conversations = replaceConv(s.conversations, conv);
+        s.conversations = s.conversations.some((c) => c.id === id) ? replaceConv(s.conversations, conv) : [...s.conversations, conv];
         s.senderId = ME;
         s.view = 'chat';
       });
@@ -133,10 +139,10 @@ function createActions(repo, store) {
       return conv;
     },
     async deleteConversation(id) {
+      openSeq++; // cancel any open of this chat that is still in flight
       await repo.deleteConversation(id);
-      const wasActive = get().activeId === id;
       set((s) => { s.conversations = s.conversations.filter((c) => c.id !== id); });
-      if (wasActive) await actions.openConversation(null);
+      if (get().activeId === id) await actions.openConversation(null);
       if (loadSettings().lastConversationId === id) actions.setSettings({ lastConversationId: null });
     },
 
@@ -173,13 +179,19 @@ function createActions(repo, store) {
       return { people: data.people.length, conversations: data.conversations.length, messages: data.messages.length };
     },
     async importData(file) {
+      if (file.size > MAX_IMPORT_BYTES) throw Object.assign(new Error('Too large'), { code: 'INVALID_IMPORT' });
       let data;
       try { data = JSON.parse(await file.text()); } catch { throw Object.assign(new Error('Not JSON'), { code: 'INVALID_IMPORT' }); }
       const counts = await repo.importAll(data);
       await repo.ensureMe();
-      await actions.refreshPeople();
-      await actions.refreshConversations();
-      await actions.openConversation(null);
+      const [people, conversations] = await Promise.all([repo.listPeople(), repo.listConversations()]);
+      openSeq++;
+      // Apply everything in one update so no render sees new people with old chats.
+      set((s) => {
+        s.people = new Map(people.map((p) => [p.id, p]));
+        s.conversations = conversations;
+        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME;
+      });
       actions.setSettings({ lastConversationId: null });
       return counts;
     },
@@ -195,60 +207,74 @@ function createActions(repo, store) {
   return actions;
 }
 
+function storageUnavailable(e) {
+  console.error(e);
+  overlay({
+    iconName: 'x',
+    title: 'Storage is unavailable',
+    text: "Practice Chat keeps your chats in this browser's storage (IndexedDB), and it's turned off or blocked here. Try a normal (non-private) window, or allow site data for this page.",
+  });
+}
+
 async function boot() {
   const settings = loadSettings();
   applySettings(settings);
 
-  let repo;
-  try {
-    const db = await openDB();
-    repo = createRepo(db);
-    await repo.ensureMe();
-  } catch (e) {
-    console.error(e);
-    overlay({
-      iconName: 'x',
-      title: 'Storage is unavailable',
-      text: "Practice Chat keeps your chats in this browser's storage (IndexedDB), and it's turned off or blocked here. Try a normal (non-private) window, or allow site data for this page.",
-    });
-    return;
-  }
-  navigator.storage?.persist?.().catch(() => {});
-
-  const store = createStore({
-    people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME,
-    filter: 'all', query: '', view: 'list', settings,
-  });
-  const actions = createActions(repo, store);
-  const app = { repo, store, actions };
-  window.__practiceChat = app; // handy for debugging in devtools
-
-  await actions.refreshPeople();
-  await actions.refreshConversations();
-
-  const appEl = document.getElementById('app');
-  store.subscribe((s) => { appEl.dataset.view = s.view; });
-  initRail(app);
-  initSidebar(app);
-  initChat(app);
-
-  const last = settings.lastConversationId;
-  if (last && matchMedia(WIDE).matches && store.getState().conversations.some((c) => c.id === last)) {
-    await actions.openConversation(last);
-  }
-
-  const guard = startTabGuard(() => overlay({
-    title: 'Open in another tab',
-    text: 'Practice Chat is already open in another tab. Use it there, or switch to this tab instead.',
-    button: 'Use here',
-    onClick: () => { guard.take(); location.reload(); },
-  }));
   addEventListener('practice-chat:stale', () => overlay({
     title: 'Please reload',
     text: 'Your data was changed in another tab. Reload to see the latest version.',
     button: 'Reload',
     onClick: () => location.reload(),
   }));
+  addEventListener('practice-chat:blocked', () => overlay({
+    iconName: 'lock',
+    title: 'Close other tabs',
+    text: 'Practice Chat is updating its storage, but another tab still has it open. Close other Practice Chat tabs and this one will continue.',
+  }));
+
+  // One tab at a time, decided before anything is written.
+  const lockedOut = (take) => overlay({
+    iconName: 'lock',
+    title: 'Open in another tab',
+    text: 'Practice Chat is already open in another tab. Use it there, or switch to this tab instead.',
+    button: 'Use here',
+    onClick: async () => { await take(); location.reload(); },
+  });
+  const tab = await acquireTab((take) => lockedOut(take));
+  if (!tab.ok) { lockedOut(tab.take); return; }
+
+  try {
+    const db = await openDB();
+    document.getElementById('overlay').hidden = true;
+    document.getElementById('app').inert = false;
+    const repo = createRepo(db);
+    await repo.ensureMe();
+    navigator.storage?.persist?.().catch(() => {});
+
+    const store = createStore({
+      people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME,
+      filter: 'all', query: '', view: 'list', settings,
+    });
+    const actions = createActions(repo, store);
+    const app = { repo, store, actions };
+    window.__practiceChat = app; // handy for debugging in devtools
+
+    await actions.refreshPeople();
+    await actions.refreshConversations();
+
+    const appEl = document.getElementById('app');
+    store.subscribe((s) => { appEl.dataset.view = s.view; });
+    initRail(app);
+    initSidebar(app);
+    initChat(app);
+
+    const last = settings.lastConversationId;
+    if (last && matchMedia(WIDE).matches && store.getState().conversations.some((c) => c.id === last)) {
+      await actions.openConversation(last);
+    }
+  } catch (e) {
+    storageUnavailable(e);
+  }
 }
 
 boot();

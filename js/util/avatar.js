@@ -11,6 +11,7 @@ export function defaultColor(id) {
 export function initials(name) {
   const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return '?';
+  if (words.length === 1 && [...words[0]].length <= 2) return words[0].toUpperCase(); // "Me" → "ME"
   const first = (w) => [...w.replace(/^[^\p{L}\p{N}]+/u, '')][0] || [...w][0] || '';
   const a = first(words[0]);
   const b = words.length > 1 ? first(words[words.length - 1]) : '';

@@ -10,9 +10,10 @@ export function closePopover() {
   current = null;
   const hadFocus = el.contains(document.activeElement);
   cleanup();
+  // Return focus before onClose, which may hide the anchor (e.g. a hover toolbar).
+  if (hadFocus && anchor?.isConnected) anchor.focus?.({ preventScroll: true });
   el.remove();
   onClose?.();
-  if (hadFocus && anchor?.isConnected) anchor.focus?.({ preventScroll: true });
 }
 
 /**

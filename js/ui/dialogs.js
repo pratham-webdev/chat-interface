@@ -1,5 +1,5 @@
 // Modal dialogs built on <dialog>. Resolve with a value, or null when dismissed.
-import { h, mount } from './dom.js';
+import { h, mount, refocus } from './dom.js';
 import { icon } from './icons.js';
 import { errText } from './toast.js';
 import { PALETTE } from '../util/avatar.js';
@@ -13,6 +13,8 @@ let seq = 0;
 export function openDialog({ title, body, actions = [], wide = false, onOpen }) {
   return new Promise((resolve) => {
     const id = `dlg-${++seq}`;
+    const opener = document.activeElement;
+    const openerKey = opener?.closest?.('[data-fk]')?.dataset.fk;
     const errEl = h('div', { class: 'dlg-err', role: 'alert' });
     let dlg;
     let done = false;
@@ -23,11 +25,17 @@ export function openDialog({ title, body, actions = [], wide = false, onOpen }) 
         done = true;
         dlg.close();
         dlg.remove();
+        // Put focus back where it was, or on the re-rendered element that replaced it.
+        if (!document.querySelector('dialog[open]')) {
+          if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
+          else if (openerKey) refocus(openerKey);
+        }
         resolve(value);
       },
       setError(msg) { mount(errEl, msg ? h('p', { class: 'f-error' }, msg) : null); },
       setDisabled(i, disabled) { if (buttons[i]) buttons[i].disabled = disabled; },
       get el() { return dlg; },
+      submit() { buttons.find((b) => b.classList.contains('primary') && !b.disabled)?.click(); },
     };
     const content = typeof body === 'function' ? body(api) : body;
     actions.forEach((a, i) => {

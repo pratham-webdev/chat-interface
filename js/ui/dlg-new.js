@@ -58,6 +58,7 @@ export function openNewGroup(app, { preselect = [] } = {}) {
   let color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
   const chosen = new Set(preselect);
   const name = h('input', { class: 'ip', type: 'text', maxlength: String(LIMITS.name), placeholder: 'e.g. Book club', autocomplete: 'off' });
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); api?.submit(); } });
   const picked = h('div', { class: 'picked' });
   const list = h('div', { class: 'pick-list' });
   const count = h('span', { class: 'muted' });

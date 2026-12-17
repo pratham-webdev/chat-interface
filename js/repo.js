@@ -5,6 +5,7 @@ import { PALETTE, defaultColor } from './util/avatar.js';
 
 export const ME = 'me';
 export const LIMITS = { name: 80, about: 500, text: 20000 };
+const MAX_TS = Date.UTC(9999, 0, 1);
 
 const err = (code, message) => Object.assign(new Error(message || code), { code });
 const uid = () => crypto.randomUUID();
@@ -40,8 +41,17 @@ async function refreshLast(t, conv) {
   const last = await latestMessage(t, conv.id);
   if (last) conv.lastMessage = summary(last);
   else delete conv.lastMessage;
+  // Sort position follows the newest remaining message (or creation time when empty).
+  conv.updatedAt = last ? Math.max(last.createdAt, conv.createdAt) : conv.createdAt;
   await req(t.objectStore('conversations').put(conv));
   return conv;
+}
+
+/** A direct chat whose other person was deleted is read-only. */
+async function assertWritable(t, conv) {
+  if (conv.type !== 'direct') return;
+  const other = await req(t.objectStore('people').get(conv.memberIds.find((id) => id !== ME)));
+  if (!other || other.deletedAt) throw err('READ_ONLY', 'This chat is read-only');
 }
 
 async function mustGet(store, id, code = 'NOT_FOUND') {
@@ -167,7 +177,17 @@ export function createRepo(db) {
       if ('name' in patch) c.name = cleanName(patch.name);
       if ('color' in patch) c.color = cleanColor(patch.color, id);
       // Members already in the group may stay even if they were deleted since; new ones must be active.
-      if ('memberIds' in patch) c.memberIds = await validateMembers(t, patch.memberIds, { allowDeleted: new Set(c.memberIds) });
+      if ('memberIds' in patch) {
+        const next = await validateMembers(t, patch.memberIds, { allowDeleted: new Set(c.memberIds) });
+        const changed = next.length !== c.memberIds.length || next.some((id) => !c.memberIds.includes(id));
+        if (changed) {
+          // When membership changes, at least 2 of the others must still be active.
+          let active = 0;
+          for (const id of next) if (id !== ME && !(await req(t.objectStore('people').get(id)))?.deletedAt) active++;
+          if (active < 2) throw err('GROUP_TOO_SMALL', 'A group needs at least 2 other people who haven’t been deleted');
+          c.memberIds = next;
+        }
+      }
       await req(s.put(c));
       return c;
     });
@@ -187,7 +207,7 @@ export function createRepo(db) {
       const s = t.objectStore('conversations');
       const c = await req(s.get(id));
       if (!c) return null;
-      c.lastOpenedAt = Date.now();
+      c.lastOpenedAt = Math.max(Date.now(), c.updatedAt);
       await req(s.put(c));
       return c;
     });
@@ -205,9 +225,10 @@ export function createRepo(db) {
     return tx(db, ['people', 'conversations', 'messages'], 'readwrite', async (t) => {
       const convs = t.objectStore('conversations');
       const c = await mustGet(convs, convId);
+      await assertWritable(t, c);
       await activeSender(t, c, senderId);
       // Strictly increasing timestamps keep the order stable even for two sends in the same millisecond.
-      const createdAt = Math.max(Date.now(), (c.lastMessage?.createdAt ?? 0) + 1);
+      const createdAt = Math.min(MAX_TS, Math.max(Date.now(), (c.lastMessage?.createdAt ?? 0) + 1));
       const m = { id: uid(), conversationId: convId, senderId, text: clean, createdAt };
       await req(t.objectStore('messages').add(m));
       c.lastMessage = summary(m);
@@ -240,6 +261,7 @@ export function createRepo(db) {
       const m = await mustGet(msgs, id);
       const c = await mustGet(t.objectStore('conversations'), m.conversationId);
       if (m.senderId !== senderId) {
+        await assertWritable(t, c);
         await activeSender(t, c, senderId);
         m.senderId = senderId; // not an "edit": the content didn't change
         await req(msgs.put(m));
@@ -305,17 +327,24 @@ export function validateImport(data) {
   for (const k of STORES) if (!Array.isArray(data[k])) throw bad(`missing ${k}`);
 
   const now = Date.now();
+  // Timestamps must be real dates the UI can format (Date tops out at 8.64e15 ms).
+  const ts = (v, fallback, what) => {
+    if (v === undefined || v === null) return fallback;
+    if (!Number.isInteger(v) || v < 0 || v > MAX_TS) throw bad(`bad ${what} time`);
+    return v;
+  };
   const people = new Map();
   for (const p of data.people) {
     if (!p || !isStr(p.id) || !p.id || !isStr(p.name) || !p.name.trim()) throw bad('bad person');
     if (people.has(p.id)) throw bad('duplicate person');
     const rec = {
       id: p.id, name: cleanName(p.name), color: cleanColor(p.color, p.id), isMe: p.id === ME,
-      createdAt: isNum(p.createdAt) ? p.createdAt : now,
+      createdAt: ts(p.createdAt, now, 'person'),
     };
     const about = isStr(p.about) ? cleanAbout(p.about) : undefined;
     if (about) rec.about = about;
-    if (isNum(p.deletedAt) && p.id !== ME) rec.deletedAt = p.deletedAt;
+    const deletedAt = ts(p.deletedAt, undefined, 'person');
+    if (deletedAt !== undefined && p.id !== ME) rec.deletedAt = deletedAt;
     people.set(p.id, rec);
   }
   if (!people.has(ME)) people.set(ME, { id: ME, name: 'Me', color: 'c5', isMe: true, createdAt: now });
@@ -330,10 +359,12 @@ export function validateImport(data) {
     const others = members.filter((id) => id !== ME);
     if (c.type === 'direct' && others.length !== 1) throw bad('direct chat must have one other person');
     if (c.type === 'group' && (!isStr(c.name) || !c.name.trim())) throw bad('group without a name');
-    const createdAt = isNum(c.createdAt) ? c.createdAt : now;
-    const rec = { id: c.id, type: c.type, memberIds: [ME, ...others], createdAt, updatedAt: isNum(c.updatedAt) ? c.updatedAt : createdAt };
+    if (c.type === 'group' && others.length < 2) throw bad('group needs at least 2 other people');
+    const createdAt = ts(c.createdAt, now, 'chat');
+    const rec = { id: c.id, type: c.type, memberIds: [ME, ...others], createdAt, updatedAt: ts(c.updatedAt, createdAt, 'chat') };
     if (c.type === 'group') { rec.name = cleanName(c.name); rec.color = cleanColor(c.color, c.id); }
-    if (isNum(c.lastOpenedAt)) rec.lastOpenedAt = c.lastOpenedAt;
+    const lastOpenedAt = ts(c.lastOpenedAt, undefined, 'chat');
+    if (lastOpenedAt !== undefined) rec.lastOpenedAt = lastOpenedAt;
     convs.set(c.id, rec);
   }
   const directWith = new Set();
@@ -348,16 +379,23 @@ export function validateImport(data) {
   for (const m of data.messages) {
     if (!m || !isStr(m.id) || !m.id || ids.has(m.id)) throw bad('bad message');
     if (!convs.has(m.conversationId) || !people.has(m.senderId)) throw bad('message refers to a missing chat or person');
-    if (!isStr(m.text) || !m.text.trim() || !isNum(m.createdAt)) throw bad('bad message');
+    if (!isStr(m.text) || !m.text.trim() || m.text.length > LIMITS.text) throw bad('bad message text');
+    const conv = convs.get(m.conversationId);
+    // In a direct chat only its two members can have written; groups may hold messages from removed members.
+    if (conv.type === 'direct' && !conv.memberIds.includes(m.senderId)) throw bad('message from someone outside the chat');
     ids.add(m.id);
-    const rec = { id: m.id, conversationId: m.conversationId, senderId: m.senderId, text: m.text, createdAt: m.createdAt };
-    if (isNum(m.editedAt)) rec.editedAt = m.editedAt;
+    const rec = { id: m.id, conversationId: m.conversationId, senderId: m.senderId, text: m.text, createdAt: ts(m.createdAt, NaN, 'message') };
+    if (Number.isNaN(rec.createdAt)) throw bad('message without a time');
+    const editedAt = ts(m.editedAt, undefined, 'message');
+    if (editedAt !== undefined) rec.editedAt = editedAt;
     messages.push(rec);
   }
   // Recompute each chat's preview from its messages rather than trusting the file.
   for (const m of messages) {
     const c = convs.get(m.conversationId);
-    if (!c.lastMessage || m.createdAt > c.lastMessage.createdAt) c.lastMessage = summary(m);
+    const last = c.lastMessage;
+    // Same tie-break as the byConv index: equal times sort by id.
+    if (!last || m.createdAt > last.createdAt || (m.createdAt === last.createdAt && m.id > last.id)) c.lastMessage = summary(m);
   }
   for (const c of convs.values()) if (c.lastMessage && c.lastMessage.createdAt > c.updatedAt) c.updatedAt = c.lastMessage.createdAt;
 

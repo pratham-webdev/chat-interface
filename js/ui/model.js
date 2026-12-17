@@ -25,7 +25,7 @@ export function activeMembers(conv, people) {
 
 export function memberNames(conv, people, { youLabel = 'You' } = {}) {
   const others = conv.memberIds.filter((id) => id !== ME).map((id) => personOf(people, id));
-  return [youLabel, ...others.map((p) => p.name + (p.deletedAt ? ' (deleted)' : ''))];
+  return [...others.map((p) => p.name + (p.deletedAt ? ' (deleted)' : '')), youLabel];
 }
 
 export function firstName(name) {

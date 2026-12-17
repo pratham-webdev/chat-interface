@@ -42,9 +42,9 @@ export function initSidebar(app) {
 
   const search = () => h('label', { class: 'sb-search' },
     icon('search', 16),
-    h('span', { class: 'sr-only' }, 'Search chats and people'),
+    h('span', { class: 'sr-only' }, 'Search chats by name or member'),
     h('input', {
-      type: 'search', placeholder: 'Search chats and people', value: store.getState().query, autocomplete: 'off', spellcheck: 'false',
+      type: 'search', placeholder: 'Search chats', value: store.getState().query, autocomplete: 'off', spellcheck: 'false',
       oninput: (e) => actions.setQuery(e.target.value),
       onkeydown: (e) => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; actions.setQuery(''); } },
     }));
@@ -74,7 +74,10 @@ export function initSidebar(app) {
   }
 
   function empty(s) {
-    if (s.conversations.length) return h('div', { class: 'sb-empty' }, s.query ? `No chats match “${s.query}”.` : 'Nothing here yet.');
+    if (s.conversations.length) {
+      const where = s.filter === 'groups' ? ' in Groups' : s.filter === 'direct' ? ' in Direct' : '';
+      return h('div', { class: 'sb-empty' }, s.query ? `No chats${where} match “${s.query}”.` : `No chats${where} yet.`);
+    }
     return h('div', { class: 'sb-empty' },
       h('p', null, 'No chats yet. Start one with a pretend person, or make a group.'),
       h('div', { class: 'btn-row' },
@@ -85,7 +88,7 @@ export function initSidebar(app) {
   function chatRow(conv, s) {
     const d = convDisplay(conv, s.people);
     return h('button', {
-      class: `cv${conv.id === s.activeId ? ' on' : ''}`, type: 'button', dataset: { id: conv.id },
+      class: `cv${conv.id === s.activeId ? ' on' : ''}`, type: 'button', dataset: { id: conv.id, fk: `cv-${conv.id}` },
       'aria-current': conv.id === s.activeId ? 'true' : null, onclick: () => actions.openConversation(conv.id),
     },
     avatarEl(d, 'l'),
@@ -101,22 +104,24 @@ export function initSidebar(app) {
     const active = conv.id === s.activeId;
     const unread = !active && conv.updatedAt > (conv.lastOpenedAt ?? 0);
     return h('button', {
-      class: `it${active ? ' on' : ''}${unread ? ' bold' : ''}`, type: 'button', dataset: { id: conv.id },
+      class: `it${active ? ' on' : ''}${unread ? ' bold' : ''}`, type: 'button', dataset: { id: conv.id, fk: `cv-${conv.id}` },
       'aria-current': active ? 'true' : null, onclick: () => actions.openConversation(conv.id),
     },
     h('span', { class: 'it-gl' }, d.group ? icon('hash', 16) : avatarEl(d, 'xs')),
     h('span', { class: 'it-n' }, d.name), d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null);
   }
 
+  let searching = false;
   function section(key, label, items, addLabel, onAdd) {
+    if (searching && !items.length) return null;
     const open = !collapsed.has(key);
     return h('div', { class: `sb-sec${open ? '' : ' collapsed'}` },
       h('button', {
-        class: 'sb-sec-h', type: 'button', 'aria-expanded': String(open),
+        class: 'sb-sec-h', type: 'button', 'aria-expanded': String(open), dataset: { fk: `sec-${key}` },
         onclick: () => { if (collapsed.has(key)) collapsed.delete(key); else collapsed.add(key); render(store.getState(), true); },
       }, icon('caret', 12), label),
       items,
-      open ? h('button', { class: 'it it-add', type: 'button', onclick: onAdd }, h('span', { class: 'it-gl' }, icon('plus', 15)), h('span', { class: 'it-n' }, addLabel)) : null);
+      open && !searching ? h('button', { class: 'it it-add', type: 'button', dataset: { fk: `add-${key}` }, onclick: onAdd }, h('span', { class: 'it-gl' }, icon('plus', 15)), h('span', { class: 'it-n' }, addLabel)) : null);
   }
 
   function render(s, force = false) {
@@ -127,6 +132,7 @@ export function initSidebar(app) {
     prev = s;
 
     const q = s.query.trim().toLocaleLowerCase();
+    searching = !!q;
     const convs = s.conversations.filter((c) => matches(c, s.people, q));
 
     if (style === 'workspace') {

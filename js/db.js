@@ -44,6 +44,8 @@ export function openDB(name = 'practice-chat') {
       resolve(db);
     };
     r.onerror = () => reject(r.error || new Error('Could not open the database'));
+    // An older tab is holding the database open during an upgrade: tell the app (it resolves once that tab closes).
+    r.onblocked = () => dispatchEvent(new Event('practice-chat:blocked'));
   });
 }
 

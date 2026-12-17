@@ -28,10 +28,23 @@ export function h(tag, props, ...children) {
   return el;
 }
 
+/**
+ * Replace el's children. If focus was on an element with data-fk inside el,
+ * focus moves to the new element with the same key, so re-renders never drop keyboard focus.
+ */
 export function mount(el, ...nodes) {
+  const active = document.activeElement;
+  const key = active && el.contains(active) ? active.closest('[data-fk]')?.dataset.fk : null;
   el.replaceChildren();
   append(el, nodes);
+  if (key) refocus(key, el);
   return el;
+}
+
+export function refocus(key, root = document) {
+  const target = root.querySelector(`[data-fk="${CSS.escape(key)}"]`);
+  target?.focus({ preventScroll: true });
+  return !!target;
 }
 
 /** Avatar for a person, or for a conversation display ({ name, color, group }). */
