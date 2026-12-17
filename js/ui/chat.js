@@ -1,0 +1,106 @@
+// The chat pane: empty state, header, message list and composer.
+import { h, mount, avatarEl } from './dom.js';
+import { icon } from './icons.js';
+import { ME } from '../repo.js';
+import { convDisplay, memberNames, personOf } from './model.js';
+import { renderMessages } from './messages.js';
+import { createComposer } from './composer.js';
+import { attachMessageActions } from './message-actions.js';
+import { openNewChat, openNewGroup } from './dlg-new.js';
+import { openChatDetails } from './dlg-group.js';
+
+const NEAR_BOTTOM = 120;
+
+export function initChat(app) {
+  const { store, actions } = app;
+  const root = document.getElementById('chat');
+  let built = null;
+  let refs = null;
+  let prev = {};
+
+  function emptyState() {
+    const s = store.getState();
+    const hasChats = s.conversations.length > 0;
+    return h('div', { class: 'chat-empty' },
+      h('div', { class: 'ce-art', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')),
+      h('h2', null, hasChats ? 'Pick a chat' : 'Practise a conversation'),
+      h('p', null, hasChats
+        ? 'Choose a chat on the left, or start a new one.'
+        : 'Create a pretend person or a group, then write the conversation. Most of the time you type as yourself; switch to write their replies too.'),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'btn primary', type: 'button', onclick: () => openNewChat(app) }, icon('person', 18), 'New chat'),
+        h('button', { class: 'btn', type: 'button', onclick: () => openNewGroup(app) }, icon('group', 18), 'New group')));
+  }
+
+  function header(conv, s) {
+    const d = convDisplay(conv, s.people);
+    const ws = s.settings.chatStyle === 'workspace';
+    const others = conv.memberIds.filter((id) => id !== ME).map((id) => personOf(s.people, id));
+    const sub = conv.type === 'group'
+      ? memberNames(conv, s.people).join(', ')
+      : d.deleted ? 'This person was deleted' : (d.other.about || 'Direct chat');
+    const details = () => openChatDetails(app, conv.id);
+    return [
+      h('button', { class: 'icon-btn back', type: 'button', 'aria-label': 'Back to chats', onclick: () => actions.back() }, icon('back', 20)),
+      ws && d.group ? h('span', { class: 'ch-av', 'aria-hidden': 'true' }, icon('hash', 18)) : avatarEl(d, ws ? 's' : 'm'),
+      h('button', { class: 'ch-who', type: 'button', onclick: details, title: 'Chat details' },
+        h('span', { class: 'ch-name' }, d.name, d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null),
+        h('span', { class: 'ch-sub' }, sub)),
+      d.group ? h('button', { class: 'ch-stack', type: 'button', onclick: details, 'aria-label': `${conv.memberIds.length} members` },
+        others.slice(0, 3).map((p) => avatarEl(p, 'xs')), h('span', { class: 'n' }, String(conv.memberIds.length))) : null,
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Chat details', title: 'Chat details', onclick: details }, icon('dots', 20)),
+    ];
+  }
+
+  function build(s) {
+    const keepText = refs && refs.convId === s.activeId ? refs.composer.text : '';
+    const head = h('header', { class: 'ch' });
+    const inner = h('div', { class: 'msgs-inner' });
+    const msgs = h('div', { class: 'msgs', role: 'log', 'aria-label': 'Messages', tabindex: '-1' }, inner);
+    const composer = createComposer(app, { text: keepText });
+    mount(root, head, msgs, composer.el);
+    refs = { convId: s.activeId, head, msgs, inner, composer, count: -1 };
+    attachMessageActions(app, msgs, () => paint(store.getState(), true));
+    prev = {};
+  }
+
+  function paint(s, keepScroll = false) {
+    const conv = s.conversations.find((c) => c.id === s.activeId);
+    if (!conv) return;
+    const el = refs.msgs;
+    const fresh = refs.count < 0;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
+    const grew = !fresh && s.messages.length > refs.count;
+    const top = el.scrollTop;
+    renderMessages(refs.inner, { messages: s.messages, people: s.people, conv, style: s.settings.chatStyle });
+    refs.count = s.messages.length;
+    if (!keepScroll && (fresh || grew || nearBottom)) el.scrollTop = el.scrollHeight;
+    else el.scrollTop = top;
+  }
+
+  function render(s) {
+    if (!s.activeId) {
+      if (built !== 'empty' || prev.hasChats !== s.conversations.length > 0) {
+        built = 'empty';
+        refs = null;
+        prev = { hasChats: s.conversations.length > 0 };
+        mount(root, emptyState());
+      }
+      return;
+    }
+    const conv = s.conversations.find((c) => c.id === s.activeId);
+    if (!conv) return;
+    const key = `${s.activeId}|${s.settings.chatStyle}`;
+    const isNew = built !== key;
+    if (isNew) { build(s); built = key; }
+
+    if (isNew || prev.conv !== conv || prev.people !== s.people) mount(refs.head, header(conv, s));
+    if (isNew || prev.messages !== s.messages || prev.people !== s.people || prev.memberIds !== conv.memberIds) paint(s);
+    refs.composer.update(s, conv);
+    if (isNew && matchMedia('(min-width: 720px)').matches) refs.composer.focus();
+    prev = { conv, people: s.people, messages: s.messages, memberIds: conv.memberIds };
+  }
+
+  render(store.getState());
+  store.subscribe(render);
+}
