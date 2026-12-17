@@ -227,4 +227,4 @@
   - With IndexedDB disabled (Firefox private window with `dom.indexedDB.enabled=false`, or by stubbing `indexedDB.open` to throw), the "Storage unavailable" page shows (Review Focus 5).
   - Data survives a browser restart.
 - [ ] **Step 4:** Commit `test: repository tests and manual checklist`.
-- [ ] **Step 5:** Publishing, which needs the user's go-ahead: create the GitHub repo, push, and enable Pages from `main` / root. Open the Pages URL and check that the app loads with no 404s for CSS/JS (relative paths).
+- [ ] **Step 5:** Publishing, which needs the user's go-ahead: create the GitHub repo, push, and set Pages → Source to **GitHub Actions** (the workflow publishes only `index.html`, `css/`, `js/`). Open the Pages URL and check that the app loads with no 404s for CSS/JS (relative paths).

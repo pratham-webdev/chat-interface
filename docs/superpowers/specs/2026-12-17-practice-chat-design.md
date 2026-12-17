@@ -169,7 +169,7 @@ Shared behaviour:
 
 ### Deployment
 
-Pages publishes from the root of the `main` branch. No CI is needed.
+Pages publishes through a GitHub Actions workflow that uploads only `index.html`, `css/` and `js/` (an allowlist). `docs/`, the tests and `serve.mjs` stay out of the published site. (User decision, 2026-12-17.)
 
 ## Left to the builder
 

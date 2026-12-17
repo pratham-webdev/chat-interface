@@ -19,7 +19,9 @@ node serve.mjs          # http://localhost:5173 (zero-dependency server included
 
 ## Host it on GitHub Pages
 
-Push this repo to GitHub, then go to **Settings → Pages → Build and deployment → Deploy from a branch** and choose `main` / `(root)`. All paths are relative, so it works under `https://<you>.github.io/<repo>/`.
+Push this repo to GitHub, then go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. The included workflow (`.github/workflows/pages.yml`) deploys on every push to `main`.
+
+It publishes **only the app**: `index.html`, `css/` and `js/`. The design docs, mockups, tests and `serve.mjs` stay in the repo but aren't on the site. All paths are relative, so it works under `https://<you>.github.io/<repo>/`.
 
 Every visitor gets their own empty app; nobody can see anyone else's chats.
 
