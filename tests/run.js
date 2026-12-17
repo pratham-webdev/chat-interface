@@ -1,0 +1,267 @@
+// In-browser tests for the data layer. Open /tests.html on a local server.
+import { openDB, deleteDB } from '../js/db.js';
+import { createRepo, ME } from '../js/repo.js';
+import { createStore } from '../js/store.js';
+
+const DB = 'practice-chat-test';
+const results = document.getElementById('results');
+const summary = document.getElementById('summary');
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+
+function assert(cond, msg = 'assertion failed') { if (!cond) throw new Error(msg); }
+function eq(a, b, msg) { assert(a === b, `${msg || 'expected equal'}: ${JSON.stringify(a)} !== ${JSON.stringify(b)}`); }
+async function rejects(promise, code) {
+  try { await promise; } catch (e) {
+    assert(e.code === code, `expected ${code}, got ${e.code || e.message}`);
+    return;
+  }
+  throw new Error(`expected rejection with ${code}`);
+}
+
+let db;
+async function fresh() {
+  if (db) db.close();
+  await deleteDB(DB);
+  db = await openDB(DB);
+  const repo = createRepo(db);
+  await repo.ensureMe();
+  return repo;
+}
+async function people(repo, ...names) {
+  const out = [];
+  for (const name of names) out.push(await repo.createPerson({ name }));
+  return out;
+}
+const counts = async (repo) => {
+  const d = await repo.exportAll();
+  return `${d.people.length}/${d.conversations.length}/${d.messages.length}`;
+};
+
+/* ---------------- People ---------------- */
+
+test('ensureMe is idempotent', async () => {
+  const r = await fresh();
+  await r.ensureMe();
+  const all = await r.listPeople();
+  eq(all.filter((p) => p.id === ME).length, 1, 'one Me');
+  eq(all.length, 1, 'only Me');
+});
+
+test('person names are trimmed and required', async () => {
+  const r = await fresh();
+  const p = await r.createPerson({ name: '   Sam    Lee  ' });
+  eq(p.name, 'Sam Lee');
+  await rejects(r.createPerson({ name: '   ' }), 'NAME_REQUIRED');
+});
+
+test('Me cannot be deleted', async () => {
+  const r = await fresh();
+  await rejects(r.softDeletePerson(ME), 'CANNOT_DELETE_ME');
+});
+
+/* ---------------- Conversations ---------------- */
+
+test('openDirect returns the existing chat', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'Alex');
+  const c1 = await r.openDirect(a.id);
+  const c2 = await r.openDirect(a.id);
+  eq(c1.id, c2.id, 'same chat');
+  eq((await r.listConversations()).length, 1, 'one conversation');
+});
+
+test('concurrent openDirect calls still create one chat', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'Alex');
+  const [c1, c2] = await Promise.all([r.openDirect(a.id), r.openDirect(a.id)]);
+  eq(c1.id, c2.id, 'same chat');
+  eq((await r.listConversations()).length, 1, 'one conversation');
+});
+
+test('createGroup requires 2 others', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  await rejects(r.createGroup({ name: 'x', memberIds: [a.id] }), 'GROUP_TOO_SMALL');
+  await rejects(r.createGroup({ name: 'x', memberIds: [a.id, a.id, ME] }), 'GROUP_TOO_SMALL');
+  const g = await r.createGroup({ name: 'x', memberIds: [a.id, b.id] });
+  eq(g.memberIds[0], ME, 'Me included first');
+  eq(g.memberIds.length, 3);
+});
+
+test('updateGroup blocks shrinking below 2', async () => {
+  const r = await fresh();
+  const [a, b, c] = await people(r, 'A', 'B', 'C');
+  const g = await r.createGroup({ name: 'x', memberIds: [a.id, b.id, c.id] });
+  await r.updateGroup(g.id, { memberIds: [a.id, b.id] });
+  await rejects(r.updateGroup(g.id, { memberIds: [a.id] }), 'GROUP_TOO_SMALL');
+  eq((await r.listConversations())[0].memberIds.length, 3, 'unchanged after rejected update');
+});
+
+test('deleteConversation removes its messages only', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c1 = await r.openDirect(a.id);
+  const c2 = await r.openDirect(b.id);
+  await r.sendMessage(c1.id, ME, 'one');
+  await r.sendMessage(c2.id, ME, 'two');
+  await r.deleteConversation(c1.id);
+  eq((await r.listMessages(c1.id)).length, 0);
+  eq((await r.listMessages(c2.id)).length, 1);
+});
+
+/* ---------------- Messages ---------------- */
+
+test('send updates lastMessage and order', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const A = await r.openDirect(a.id);
+  const B = await r.openDirect(b.id);
+  await r.sendMessage(B.id, ME, 'to B');
+  await r.sendMessage(A.id, a.id, 'from A');
+  const list = await r.listConversations();
+  eq(list[0].id, A.id, 'A is newest');
+  eq(list[0].lastMessage.text, 'from A');
+  eq(list[0].lastMessage.senderId, a.id);
+});
+
+test('messages keep send order even within one millisecond', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  for (let i = 0; i < 20; i++) await r.sendMessage(c.id, ME, `m${i}`);
+  const texts = (await r.listMessages(c.id)).map((m) => m.text);
+  eq(texts.join(','), Array.from({ length: 20 }, (_, i) => `m${i}`).join(','));
+});
+
+test('empty or whitespace message rejected', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  await rejects(r.sendMessage(c.id, ME, '   \n  '), 'EMPTY_MESSAGE');
+  await rejects(r.sendMessage(c.id, ME, ''), 'EMPTY_MESSAGE');
+  eq((await r.listMessages(c.id)).length, 0);
+});
+
+test('sender must be a member', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c = await r.openDirect(a.id);
+  await rejects(r.sendMessage(c.id, b.id, 'hi'), 'NOT_A_MEMBER');
+});
+
+test('edit sets editedAt; changeSender does not', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  const { message } = await r.sendMessage(c.id, ME, 'hello');
+  const e = await r.editMessage(message.id, 'hello there');
+  assert(e.message.editedAt, 'editedAt set');
+  eq(e.conversation.lastMessage.text, 'hello there', 'preview follows edit');
+  const { message: m2 } = await r.sendMessage(c.id, ME, 'second');
+  const s = await r.changeSender(m2.id, a.id);
+  eq(s.message.senderId, a.id);
+  assert(!s.message.editedAt, 'no editedAt on sender change');
+  eq(s.conversation.lastMessage.senderId, a.id, 'preview follows sender change');
+});
+
+test('deleting latest message recomputes lastMessage', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  await r.sendMessage(c.id, ME, 'first');
+  const { message } = await r.sendMessage(c.id, ME, 'second');
+  let { conversation } = await r.deleteMessage(message.id);
+  eq(conversation.lastMessage.text, 'first');
+  const [only] = await r.listMessages(c.id);
+  ({ conversation } = await r.deleteMessage(only.id));
+  assert(!conversation.lastMessage, 'cleared when no messages remain');
+});
+
+test('soft-deleted person cannot send; old messages stay', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  await r.sendMessage(c.id, a.id, 'before');
+  await r.softDeletePerson(a.id);
+  await rejects(r.sendMessage(c.id, a.id, 'after'), 'PERSON_DELETED');
+  const msgs = await r.listMessages(c.id);
+  eq(msgs.length, 1);
+  eq(msgs[0].senderId, a.id);
+  assert((await r.listPeople()).find((p) => p.id === a.id).deletedAt, 'marked deleted');
+});
+
+/* ---------------- Backup ---------------- */
+
+test('export → wipe → import round trip', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const d = await r.openDirect(a.id);
+  const g = await r.createGroup({ name: 'G', memberIds: [a.id, b.id] });
+  await r.sendMessage(d.id, ME, 'hi');
+  await r.sendMessage(g.id, b.id, 'yo');
+  const before = await r.exportAll();
+  await r.wipe();
+  eq(await counts(r), '0/0/0', 'wiped');
+  await r.importAll(JSON.parse(JSON.stringify(before)));
+  const after = await r.exportAll();
+  for (const k of ['people', 'conversations', 'messages']) {
+    eq(after[k].map((x) => x.id).sort().join(), before[k].map((x) => x.id).sort().join(), `${k} ids`);
+  }
+  eq((await r.listConversations()).find((c) => c.id === g.id).lastMessage.text, 'yo', 'preview restored');
+});
+
+test('invalid import leaves data untouched', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  await r.sendMessage(c.id, ME, 'keep me');
+  const before = await counts(r);
+  await rejects(r.importAll({ foo: 1 }), 'INVALID_IMPORT');
+  await rejects(r.importAll(null), 'INVALID_IMPORT');
+  await rejects(r.importAll({ app: 'practice-chat', version: 2, people: [], conversations: [], messages: [] }), 'INVALID_IMPORT');
+  await rejects(r.importAll({ app: 'practice-chat', version: 1, people: [], conversations: [], messages: [{ id: 'x', conversationId: 'nope', senderId: ME, text: 'hi', createdAt: 1 }] }), 'INVALID_IMPORT');
+  eq(await counts(r), before, 'unchanged');
+});
+
+/* ---------------- Store ---------------- */
+
+test('store notifies once per batch', async () => {
+  const s = createStore({ n: 0 });
+  let calls = 0;
+  s.subscribe(() => { calls++; });
+  s.update((d) => { d.n = 1; });
+  s.update((d) => { d.n = 2; });
+  await Promise.resolve();
+  await Promise.resolve();
+  eq(calls, 1, 'one notification');
+  eq(s.getState().n, 2);
+});
+
+/* ---------------- Runner ---------------- */
+
+(async () => {
+  let passed = 0;
+  for (const t of tests) {
+    const li = document.createElement('li');
+    li.textContent = t.name;
+    results.append(li);
+    try {
+      await t.fn();
+      passed++;
+      li.append(' ✓');
+    } catch (e) {
+      li.className = 'fail';
+      li.append(' ✗');
+      const pre = document.createElement('pre');
+      pre.textContent = e.stack || String(e);
+      li.append(pre);
+    }
+  }
+  if (db) db.close();
+  await deleteDB(DB).catch(() => {});
+  summary.textContent = `${passed}/${tests.length} passed`;
+  summary.className = passed === tests.length ? '' : 'fail';
+  document.title = `${passed === tests.length ? 'PASS' : 'FAIL'} ${passed}/${tests.length} · Practice Chat tests`;
+  window.__testResult = { passed, total: tests.length };
+})();

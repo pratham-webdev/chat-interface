@@ -90,7 +90,7 @@ export function createRepo(db) {
     return all.sort((a, b) => (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   }
 
-  function createPerson({ name, color, about } = {}) {
+  async function createPerson({ name, color, about } = {}) {
     const id = uid();
     const p = { id, name: cleanName(name), color: cleanColor(color, id), isMe: false, createdAt: Date.now() };
     const a = cleanAbout(about);
