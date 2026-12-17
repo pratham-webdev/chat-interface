@@ -1,0 +1,38 @@
+// Inline SVG icons (static markup only; never built from data).
+const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const PATHS = {
+  chat: `<path ${S} d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/>`,
+  search: `<g ${S}><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></g>`,
+  pen: `<path ${S} d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>`,
+  dots: `<g fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></g>`,
+  hdots: `<g fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></g>`,
+  down: `<path ${S} stroke-width="2.4" d="m7 10 5 5 5-5"/>`,
+  send: `<path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12 3.5 13.9z"/>`,
+  swap: `<path ${S} d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>`,
+  trash: `<path ${S} d="M4 7h16M9 7V4.5h6V7M6 7l1 13h10l1-13"/>`,
+  home: `<path ${S} d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/>`,
+  ppl: `<g ${S}><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.7 3 2.4 3.5 5.2"/></g>`,
+  person: `<g ${S}><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/></g>`,
+  group: `<g ${S}><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2 20c.6-3 3-4.8 6-4.8 1.6 0 3 .5 4 1.4 1-.9 2.4-1.4 4-1.4 3 0 5.4 1.8 6 4.8"/></g>`,
+  gear: `<g ${S}><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></g>`,
+  hash: `<path ${S} d="M5 9h15M4 15h15M10 3 8 21M16 3l-2 18"/>`,
+  caret: `<path fill="currentColor" d="m7 9 5 6 5-6z"/>`,
+  back: `<path ${S} stroke-width="2.4" d="m15 18-6-6 6-6"/>`,
+  x: `<path ${S} d="M6 6l12 12M18 6 6 18"/>`,
+  plus: `<path ${S} d="M12 5v14M5 12h14"/>`,
+  check: `<path ${S} stroke-width="2.6" d="m5 12.5 4.5 4.5L19 7.5"/>`,
+  download: `<path ${S} d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>`,
+  upload: `<path ${S} d="M12 20V9m-5 5 5-5 5 5M5 4h14"/>`,
+  lock: `<g ${S}><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g>`,
+};
+
+export function icon(name, size = 18) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.innerHTML = PATHS[name] || '';
+  return svg;
+}

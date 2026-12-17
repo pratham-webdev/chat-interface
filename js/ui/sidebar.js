@@ -1,0 +1,150 @@
+// Conversation list. Chat style: title, search, filter chips, dense rows.
+// Workspace style: title, search, "Groups" and "Direct messages" sections.
+import { h, mount, avatarEl } from './dom.js';
+import { icon } from './icons.js';
+import { openPopover } from './popover.js';
+import { ME } from '../repo.js';
+import { convDisplay, personOf, firstName } from './model.js';
+import { shortTime } from '../util/time.js';
+import { openNewChat, openNewGroup } from './dlg-new.js';
+import { openPeople, openPersonForm } from './dlg-people.js';
+import { openSettings } from './dlg-settings.js';
+
+function preview(conv, people) {
+  const m = conv.lastMessage;
+  if (!m) return h('em', null, conv.type === 'group' ? 'New group' : 'No messages yet');
+  const line = m.text.split('\n').find((l) => l.trim()) || m.text;
+  if (m.senderId === ME) return `You: ${line}`;
+  if (conv.type === 'group') return [h('b', null, `${firstName(personOf(people, m.senderId).name)}: `), line];
+  return line;
+}
+
+function matches(conv, people, q) {
+  if (!q) return true;
+  const names = [convDisplay(conv, people).name, ...conv.memberIds.filter((id) => id !== ME).map((id) => personOf(people, id).name)];
+  return names.some((n) => n.toLocaleLowerCase().includes(q));
+}
+
+export function initSidebar(app) {
+  const { store, actions } = app;
+  const root = document.getElementById('sidebar');
+  const collapsed = new Set();
+  let built = null;   // style the static parts were built for
+  let list;           // the part that re-renders
+  let chips;
+  let prev = {};
+
+  const newMenu = (anchor) => openPopover(anchor, [
+    { label: 'New chat', icon: 'person', onSelect: () => openNewChat(app) },
+    { label: 'New group', icon: 'group', onSelect: () => openNewGroup(app) },
+    { label: 'New person', icon: 'plus', onSelect: () => openPersonForm(app) },
+  ], { title: 'Start something' });
+
+  const search = () => h('label', { class: 'sb-search' },
+    icon('search', 16),
+    h('span', { class: 'sr-only' }, 'Search chats and people'),
+    h('input', {
+      type: 'search', placeholder: 'Search chats and people', value: store.getState().query, autocomplete: 'off', spellcheck: 'false',
+      oninput: (e) => actions.setQuery(e.target.value),
+      onkeydown: (e) => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; actions.setQuery(''); } },
+    }));
+
+  function build(style) {
+    built = style;
+    list = h('div', { class: 'sb-list' });
+    if (style === 'workspace') {
+      chips = null;
+      mount(root,
+        h('div', { class: 'sb-head' },
+          h('h1', { class: 'sb-title' }, 'Practice'),
+          h('button', { class: 'ws-new', type: 'button', title: 'New…', 'aria-label': 'New chat, group or person', 'aria-haspopup': 'menu', onclick: (e) => newMenu(e.currentTarget) }, icon('pen', 17))),
+        search(), list);
+    } else {
+      chips = h('div', { class: 'sb-chips', role: 'group', 'aria-label': 'Filter' },
+        [['all', 'All'], ['direct', 'Direct'], ['groups', 'Groups']].map(([id, label]) =>
+          h('button', { class: 'fchip', type: 'button', dataset: { f: id }, onclick: () => actions.setFilter(id) }, label)));
+      mount(root,
+        h('div', { class: 'sb-head' },
+          h('h1', { class: 'sb-title' }, 'Chats'),
+          h('button', { class: 'icon-btn', type: 'button', title: 'New…', 'aria-label': 'New chat, group or person', 'aria-haspopup': 'menu', onclick: (e) => newMenu(e.currentTarget) }, icon('pen', 20)),
+          h('button', { class: 'icon-btn', type: 'button', title: 'People', 'aria-label': 'People', onclick: () => openPeople(app) }, icon('ppl', 20)),
+          h('button', { class: 'icon-btn', type: 'button', title: 'Settings', 'aria-label': 'Settings', onclick: () => openSettings(app) }, icon('gear', 20))),
+        search(), chips, list);
+    }
+  }
+
+  function empty(s) {
+    if (s.conversations.length) return h('div', { class: 'sb-empty' }, s.query ? `No chats match “${s.query}”.` : 'Nothing here yet.');
+    return h('div', { class: 'sb-empty' },
+      h('p', null, 'No chats yet. Start one with a pretend person, or make a group.'),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'btn btn-s', type: 'button', onclick: () => openNewChat(app) }, 'New chat'),
+        h('button', { class: 'btn btn-s', type: 'button', onclick: () => openNewGroup(app) }, 'New group')));
+  }
+
+  function chatRow(conv, s) {
+    const d = convDisplay(conv, s.people);
+    return h('button', {
+      class: `cv${conv.id === s.activeId ? ' on' : ''}`, type: 'button', dataset: { id: conv.id },
+      'aria-current': conv.id === s.activeId ? 'true' : null, onclick: () => actions.openConversation(conv.id),
+    },
+    avatarEl(d, 'l'),
+    h('span', { class: 'cv-m' },
+      h('span', { class: 'cv-t' },
+        h('span', { class: 'cv-n' }, d.name, d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null),
+        h('span', { class: 'cv-tm' }, shortTime(conv.lastMessage?.createdAt ?? conv.updatedAt))),
+      h('span', { class: 'cv-p' }, preview(conv, s.people))));
+  }
+
+  function wsItem(conv, s) {
+    const d = convDisplay(conv, s.people);
+    const active = conv.id === s.activeId;
+    const unread = !active && conv.updatedAt > (conv.lastOpenedAt ?? 0);
+    return h('button', {
+      class: `it${active ? ' on' : ''}${unread ? ' bold' : ''}`, type: 'button', dataset: { id: conv.id },
+      'aria-current': active ? 'true' : null, onclick: () => actions.openConversation(conv.id),
+    },
+    h('span', { class: 'it-gl' }, d.group ? icon('hash', 16) : avatarEl(d, 'xs')),
+    h('span', { class: 'it-n' }, d.name), d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null);
+  }
+
+  function section(key, label, items, addLabel, onAdd) {
+    const open = !collapsed.has(key);
+    return h('div', { class: `sb-sec${open ? '' : ' collapsed'}` },
+      h('button', {
+        class: 'sb-sec-h', type: 'button', 'aria-expanded': String(open),
+        onclick: () => { if (collapsed.has(key)) collapsed.delete(key); else collapsed.add(key); render(store.getState(), true); },
+      }, icon('caret', 12), label),
+      items,
+      open ? h('button', { class: 'it it-add', type: 'button', onclick: onAdd }, h('span', { class: 'it-gl' }, icon('plus', 15)), h('span', { class: 'it-n' }, addLabel)) : null);
+  }
+
+  function render(s, force = false) {
+    const style = s.settings.chatStyle;
+    if (built !== style) { build(style); force = true; }
+    if (!force && prev.conversations === s.conversations && prev.people === s.people && prev.activeId === s.activeId
+      && prev.filter === s.filter && prev.query === s.query) return;
+    prev = s;
+
+    const q = s.query.trim().toLocaleLowerCase();
+    const convs = s.conversations.filter((c) => matches(c, s.people, q));
+
+    if (style === 'workspace') {
+      const groups = convs.filter((c) => c.type === 'group');
+      const directs = convs.filter((c) => c.type === 'direct');
+      if (!s.conversations.length) { mount(list, empty(s)); return; }
+      mount(list,
+        section('groups', 'Groups', groups.map((c) => wsItem(c, s)), 'New group', () => openNewGroup(app)),
+        section('direct', 'Direct messages', directs.map((c) => wsItem(c, s)), 'New chat', () => openNewChat(app)),
+        q && !convs.length ? h('div', { class: 'sb-empty' }, `No chats match “${s.query}”.`) : null);
+      return;
+    }
+
+    for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.f === s.filter));
+    const shown = convs.filter((c) => s.filter === 'all' || (s.filter === 'groups' ? c.type === 'group' : c.type === 'direct'));
+    mount(list, shown.length ? shown.map((c) => chatRow(c, s)) : empty(s));
+  }
+
+  render(store.getState(), true);
+  store.subscribe((s) => render(s));
+}
