@@ -110,6 +110,7 @@
 [data-style="workspace"] .sender-chip { border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px 3px 3px; min-height: 30px; }
 [data-style="workspace"] .sender-chip:hover { background: var(--panel-2); }
 [data-style="workspace"] .sender-chip .av { border-radius: 5px; }
+[data-style="workspace"] .emo-btn { width: 32px; height: 30px; border-radius: 7px; }
 [data-style="workspace"] .send { width: 38px; height: 32px; border-radius: 7px; }
 
 @media (max-width: 719.98px) {

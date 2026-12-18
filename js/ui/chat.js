@@ -69,6 +69,7 @@ export function initChat(app) {
     msgs.addEventListener('scroll', () => { pinned = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < NEAR_BOTTOM; }, { passive: true });
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (pinned) msgs.scrollTop = msgs.scrollHeight; }) : null;
     ro?.observe(msgs);
+    ro?.observe(inner);
     ro?.observe(composer.el);
     refs = { convId: s.activeId, head, msgs, inner, composer, count: -1, ro };
     attachMessageActions(app, msgs, () => paint(store.getState(), true));

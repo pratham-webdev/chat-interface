@@ -10,6 +10,7 @@ import { activeMembers } from './ui/model.js';
 import { initRail } from './ui/rail.js';
 import { initSidebar } from './ui/sidebar.js';
 import { initChat } from './ui/chat.js';
+import { trackViewport } from './ui/viewport.js';
 
 const WIDE = '(min-width: 720px)';
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
@@ -217,6 +218,7 @@ function storageUnavailable(e) {
 }
 
 async function boot() {
+  trackViewport();
   const settings = loadSettings();
   applySettings(settings);
 

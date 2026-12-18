@@ -3,6 +3,7 @@
   --rail-w: 0px;
   --side-w: 380px;
   height: 100%;
+  height: var(--vvh, 100dvh); /* the visible area, which shrinks when a phone keyboard opens */
   display: grid;
   grid-template-columns: var(--rail-w) var(--side-w) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
@@ -108,3 +109,39 @@ kbd { font: 11px var(--mono); background: var(--panel-2); border: 1px solid var(
 .edit-x { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex-wrap: wrap; font-size: 12.5px; }
 .edit-x .muted { margin-right: auto; }
 q.quote { display: block; margin: 4px 0 2px; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--panel-2); border-radius: 0 8px 8px 0; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; quotes: none; }
+
+/* Emoji picker */
+.emo-btn { flex: none; display: grid; place-items: center; color: var(--ink-2); border-radius: 999px; }
+.emo-btn:hover, .emo-btn[aria-expanded="true"] { color: var(--ink); background: var(--panel-3); }
+.emoji-panel {
+  position: absolute; left: 12px; bottom: calc(100% + 6px); z-index: 5;
+  width: min(360px, calc(100% - 24px)); height: 340px;
+  display: flex; flex-direction: column;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow);
+}
+.emoji-panel[hidden] { display: none; }
+.emoji-panel.colon { height: auto; max-height: 232px; }
+.ep-top { padding: 10px 10px 4px; }
+.ep-top[hidden], .ep-hint[hidden], .ep-tabs[hidden] { display: none; }
+.ep-q { width: 100%; min-height: 36px; }
+.ep-hint { padding: 9px 12px 2px; font-size: 12.5px; color: var(--ink-3); }
+.ep-hint b { color: var(--ink); font-weight: 600; }
+.ep-tabs { display: flex; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.ep-tab { flex: 1; height: 32px; border-radius: 8px; font-size: 17px; filter: grayscale(.6); opacity: .75; }
+.ep-tab:hover, .ep-tab[aria-selected="true"] { background: var(--panel-2); filter: none; opacity: 1; }
+.ep-body { flex: 1; min-height: 0; overflow: auto; padding: 2px 8px 8px; overscroll-behavior: contain; }
+.ep-sec-h { position: sticky; top: 0; z-index: 1; margin: 0; padding: 8px 4px 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); background: var(--panel); }
+.ep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); }
+.emoji-panel.colon .ep-grid { padding-top: 6px; }
+.ep-e { height: 38px; border-radius: 8px; display: grid; place-items: center; font: 24px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.ep-e:hover { background: var(--panel-2); }
+.ep-e.on { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.ep-empty { padding: 18px; text-align: center; color: var(--ink-3); }
+@media (max-width: 719.98px) {
+  /* On phones the picker sits in the page above the box, so messages make room for it. */
+  .emoji-panel { position: static; width: auto; height: 300px; margin: 0 0 8px; border-radius: 12px; box-shadow: none; }
+  .emoji-panel.colon { height: auto; max-height: 176px; }
+  .ep-keys { display: none; }
+  .ep-e { height: 44px; font-size: 27px; }
+  .ep-grid { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); }
+}
