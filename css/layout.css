@@ -170,6 +170,7 @@ q.quote { display: block; margin: 4px 0 2px; padding: 8px 12px; border-left: 3px
 @media (max-width: 719.98px) {
   .wide-only { display: none !important; }
   #sidebar { position: relative; }
+  .sb-head { min-height: 58px; }
   .fab {
     position: absolute; right: 16px; bottom: 16px; z-index: 3; width: 56px; height: 56px; border-radius: 50%;
     display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow-s), 0 6px 16px -6px rgb(0 0 0 / .45);
