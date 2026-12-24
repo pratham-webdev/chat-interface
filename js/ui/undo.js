@@ -21,7 +21,11 @@ export function offerUndo(message, restore, onError) {
 }
 
 async function undo(mine, onError) {
-  try { for (const restore of mine.items.reverse()) await restore(); } catch (e) { onError(e); }
+  let failed = null;
+  for (const restore of mine.items.reverse()) {
+    try { await restore(); } catch (e) { failed = e; } // e.g. its chat was deleted meanwhile; still restore the rest
+  }
+  if (failed) onError(failed);
 }
 
 /** Undo from the keyboard. Returns false when there's nothing to undo. */
