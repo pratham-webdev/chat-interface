@@ -244,8 +244,11 @@ export function createRepo(db) {
     return all.filter((m) => re.test(plainText(m.text))).sort((a, b) => b.createdAt - a.createdAt);
   }
 
-  /** replyTo: id of the message this one answers. Dropped if that message has gone. */
-  function sendMessage(convId, senderId, text, { replyTo } = {}) {
+  /**
+   * replyTo: id of the message this one answers. Dropped if that message has gone.
+   * threadId: id of the message whose thread this belongs to. Threads don't nest.
+   */
+  function sendMessage(convId, senderId, text, { replyTo, threadId } = {}) {
     let clean;
     try { clean = cleanText(text); } catch (e) { return Promise.reject(e); }
     return tx(db, ['people', 'conversations', 'messages'], 'readwrite', async (t) => {
@@ -257,6 +260,14 @@ export function createRepo(db) {
       const createdAt = Math.min(MAX_TS, Math.max(Date.now(), (c.lastMessage?.createdAt ?? 0) + 1));
       const m = { id: uid(), conversationId: convId, senderId, text: clean, createdAt };
       if (replyTo && (await req(t.objectStore('messages').get(replyTo)))?.conversationId === convId) m.replyTo = replyTo;
+      if (threadId) {
+        const root = await req(t.objectStore('messages').get(threadId));
+        // The first message may have been deleted; its replies keep the thread going.
+        const alive = root ? root.conversationId === convId
+          : (await req(t.objectStore('messages').index('byConv').getAll(byConvRange(convId)))).some((x) => x.threadId === threadId);
+        if (!alive) throw err('NOT_FOUND', 'That thread is gone');
+        m.threadId = root?.threadId ?? threadId;
+      }
       await req(t.objectStore('messages').add(m));
       c.lastMessage = summary(m);
       c.updatedAt = createdAt;
@@ -452,6 +463,7 @@ export function validateImport(data) {
     const editedAt = ts(m.editedAt, undefined, 'message');
     if (editedAt !== undefined) rec.editedAt = editedAt;
     if (isStr(m.replyTo) && m.replyTo && m.replyTo !== m.id) rec.replyTo = m.replyTo;
+    if (isStr(m.threadId) && m.threadId && m.threadId !== m.id) rec.threadId = m.threadId;
     if (Array.isArray(m.reactions)) {
       const seen = new Set();
       const reactions = m.reactions
@@ -464,6 +476,9 @@ export function validateImport(data) {
   }
   // A reply may outlive its original, but it can't answer a message in another chat.
   const chatOf = new Map(messages.map((m) => [m.id, m.conversationId]));
+  // The same goes for threads, which also can't sit inside another thread.
+  const threaded = new Set(messages.filter((m) => m.threadId).map((m) => m.id));
+  for (const m of messages) if (m.threadId && (threaded.has(m.threadId) || (chatOf.get(m.threadId) ?? m.conversationId) !== m.conversationId)) delete m.threadId;
   for (const m of messages) if (m.replyTo && (chatOf.get(m.replyTo) ?? m.conversationId) !== m.conversationId) delete m.replyTo;
   // Recompute each chat's preview from its messages rather than trusting the file.
   for (const m of messages) {

@@ -22,6 +22,9 @@ function persist() {
   } catch { /* storage full or blocked: drafts still work until the page closes */ }
 }
 
+/** A thread's draft is kept apart from its chat's. */
+export const threadDraftId = (convId, threadId) => `${convId}/${threadId}`;
+
 export const getDraft = (id) => load().get(id) || '';
 
 /** A copy, safe to put in app state. */
@@ -32,6 +35,12 @@ export function setDraft(id, text) {
   if ((drafts.get(id) || '') === text) return;
   if (text.trim()) drafts.set(id, text);
   else if (!drafts.delete(id)) return;
+  persist();
+}
+
+/** Forget a deleted chat's drafts, including its threads'. */
+export function dropDrafts(convId) {
+  for (const id of [...load().keys()]) if (id === convId || id.startsWith(`${convId}/`)) cache.delete(id);
   persist();
 }
 

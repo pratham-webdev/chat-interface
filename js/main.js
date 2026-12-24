@@ -10,12 +10,13 @@ import { activeMembers } from './ui/model.js';
 import { initRail } from './ui/rail.js';
 import { initSidebar } from './ui/sidebar.js';
 import { initChat } from './ui/chat.js';
+import { initThread } from './ui/thread.js';
 import { trackViewport } from './ui/viewport.js';
 import { dropUndo } from './ui/undo.js';
 import { trackChatView } from './ui/back.js';
 import { initSwitcher } from './ui/dlg-switch.js';
 import './ui/install.js'; // listens for the install prompt from the start
-import { allDrafts, setDraft, clearDrafts } from './drafts.js';
+import { allDrafts, setDraft, dropDrafts, clearDrafts } from './drafts.js';
 
 const WIDE = '(min-width: 720px)';
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
@@ -62,6 +63,8 @@ function createActions(repo, store) {
     searchTimer = setTimeout(() => runSearch().catch(console.error), get().query.trim() ? 120 : 0);
   }
 
+  const threadOf = (messages, id) => messages.find((m) => m.id === id)?.threadId ?? null;
+
   const actions = {
     async refreshPeople() {
       const people = await repo.listPeople();
@@ -76,7 +79,7 @@ function createActions(repo, store) {
     async openConversation(id, { jump = null } = {}) {
       const seq = ++openSeq;
       if (!id) {
-        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; });
+        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; s.threadId = null; });
         return;
       }
       const conv = await repo.markOpened(id);
@@ -94,11 +97,12 @@ function createActions(repo, store) {
         s.view = 'chat';
         s.jump = jump;
         s.replyTo = null;
+        s.threadId = jump ? threadOf(messages, jump.id) : null;
       });
       actions.setSettings({ lastConversationId: id });
     },
     back() {
-      set((s) => { s.view = 'list'; s.drafts = allDrafts(); });
+      set((s) => { s.view = 'list'; s.drafts = allDrafts(); s.threadId = null; });
     },
     /** Typing saves the draft at once; the chat list picks it up when you leave the chat. */
     saveDraft(id, text) {
@@ -106,15 +110,17 @@ function createActions(repo, store) {
       if (!text.trim() && get().drafts.has(id)) set((s) => { s.drafts = allDrafts(); });
     },
 
-    async send(text) {
-      const { activeId, senderId, replyTo } = get();
-      const { message, conversation } = await repo.sendMessage(activeId, senderId, text, { replyTo });
+    /** threadId: send into that message's thread instead of the chat. */
+    async send(text, { threadId } = {}) {
+      const { activeId, senderId } = get();
+      const replyTo = threadId ? undefined : get().replyTo;
+      const { message, conversation } = await repo.sendMessage(activeId, senderId, text, { replyTo, threadId });
       set((s) => {
         if (s.activeId === conversation.id) s.messages = [...s.messages, message];
         s.conversations = replaceConv(s.conversations, conversation);
         // Back to you after every message, unless you chose to stay as this person.
         if (!s.senderLocked && s.activeId === conversation.id) s.senderId = ME;
-        if (s.replyTo === replyTo) s.replyTo = null;
+        if (!threadId && s.replyTo === replyTo) s.replyTo = null;
       });
       return message;
     },
@@ -124,7 +130,14 @@ function createActions(repo, store) {
     },
     /** Scroll to a message in the open chat. */
     showMessage(id) {
-      set((s) => { s.jump = { id, query: '' }; });
+      set((s) => {
+        s.jump = { id, query: '' };
+        s.threadId = threadOf(s.messages, id) ?? s.threadId;
+      });
+    },
+    /** Open the thread a message starts or belongs to (Workspace style). Null closes it. */
+    openThread(id) {
+      set((s) => { s.threadId = id && (threadOf(s.messages, id) ?? id); });
     },
     /** React as whoever you're writing as. Chat style keeps one reaction each; Workspace style allows several. */
     async react(id, emoji) {
@@ -209,7 +222,7 @@ function createActions(repo, store) {
     async deleteConversation(id) {
       openSeq++; // cancel any open of this chat that is still in flight
       await repo.deleteConversation(id);
-      setDraft(id, '');
+      dropDrafts(id);
       set((s) => { s.conversations = s.conversations.filter((c) => c.id !== id); });
       if (get().activeId === id) await actions.openConversation(null);
       if (loadSettings().lastConversationId === id) actions.setSettings({ lastConversationId: null });
@@ -261,7 +274,7 @@ function createActions(repo, store) {
       set((s) => {
         s.people = new Map(people.map((p) => [p.id, p]));
         s.conversations = conversations;
-        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null;
+        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; s.threadId = null;
       });
       actions.setSettings({ lastConversationId: null });
       return counts;
@@ -340,7 +353,7 @@ async function boot() {
 
     const store = createStore({
       people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME, senderLocked: false, drafts: allDrafts(),
-      filter: 'all', query: '', found: null, jump: null, replyTo: null, view: 'list', settings,
+      filter: 'all', query: '', found: null, jump: null, replyTo: null, threadId: null, view: 'list', settings,
     });
     const actions = createActions(repo, store);
     const app = { repo, store, actions };
@@ -355,6 +368,7 @@ async function boot() {
     initSidebar(app);
     initChat(app);
     trackChatView(store, actions);
+    initThread(app); // after trackChatView, so Back closes the thread before the chat
     initSwitcher(app);
 
     const last = settings.lastConversationId;

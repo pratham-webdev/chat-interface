@@ -4,7 +4,7 @@ import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
 import { ME } from '../repo.js';
 import { activeMembers, convDisplay, firstName, isReadOnly, personOf } from './model.js';
-import { getDraft } from '../drafts.js';
+import { getDraft, threadDraftId } from '../drafts.js';
 import { toastError } from './toast.js';
 import { openChatDetails } from './dlg-group.js';
 import { createEmojiPicker } from './emoji.js';
@@ -15,13 +15,14 @@ const clip = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const touch = matchMedia('(hover: none)');
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-export function createComposer(app, { convId, onEditLast }) {
+export function createComposer(app, { convId, threadId, onEditLast }) {
+  const draftId = threadId ? threadDraftId(convId, threadId) : convId;
   const { store, actions } = app;
   let sending = false;
   let prev = {};
 
   const ta = h('textarea', { class: 'in', rows: '1', 'aria-label': 'Message' });
-  ta.value = getDraft(convId);
+  ta.value = getDraft(draftId);
   const strip = h('div', { class: 'as-strip', role: 'group', 'aria-label': 'Who you’re writing as' });
   const chip = h('button', { class: 'sender-chip', type: 'button' });
   const hint = h('span', { class: 'hint' });
@@ -47,7 +48,7 @@ export function createComposer(app, { convId, onEditLast }) {
     const end = colon ? ta.selectionStart : ta.selectionEnd;
     ta.setRangeText(char, start, end, 'end');
     autosize();
-    actions.saveDraft(convId, ta.value);
+    actions.saveDraft(draftId, ta.value);
     if (colon) { picker.close(); ta.focus(); }
     else if (!touch.matches) ta.focus(); // on phones keep the picker up and the keyboard down
   }
@@ -96,10 +97,10 @@ export function createComposer(app, { convId, onEditLast }) {
     send.disabled = true;
     const text = ta.value;
     try {
-      await actions.send(text);
+      await actions.send(text, { threadId });
       // Keep anything typed while the message was being saved.
       ta.value = ta.value.startsWith(text) ? ta.value.slice(text.length) : '';
-      actions.saveDraft(convId, ta.value);
+      actions.saveDraft(draftId, ta.value);
       dismissedAt = -1;
       if (picker.mode === 'colon') picker.close();
     } catch (e) {
@@ -138,13 +139,13 @@ export function createComposer(app, { convId, onEditLast }) {
     }, icon('lock', 14), 'Stay');
   }
 
-  ta.addEventListener('input', () => { autosize(); actions.saveDraft(convId, ta.value); });
+  ta.addEventListener('input', () => { autosize(); actions.saveDraft(draftId, ta.value); });
   ta.addEventListener('keydown', (e) => {
     if (picker.mode === 'colon') {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dismissedAt = colonStart; picker.close(); return; }
       if (picker.hasResults && !e.isComposing && picker.keyNav(e)) { e.preventDefault(); syncActive(); return; }
     }
-    if (e.key === 'Escape' && store.getState().replyTo) { e.preventDefault(); actions.setReply(null); return; }
+    if (e.key === 'Escape' && !threadId && store.getState().replyTo) { e.preventDefault(); actions.setReply(null); return; }
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       actions.cycleSender(e.key === 'ArrowUp' ? -1 : 1);
@@ -173,7 +174,7 @@ export function createComposer(app, { convId, onEditLast }) {
 
   let shown = {};
   function updateQuote(s, conv) {
-    const o = !isReadOnly(conv, s.people) && s.replyTo ? s.messages.find((m) => m.id === s.replyTo) : null;
+    const o = !threadId && !isReadOnly(conv, s.people) && s.replyTo ? s.messages.find((m) => m.id === s.replyTo) : null;
     if (shown.o === o && shown.people === s.people) return;
     shown = { o, people: s.people };
     quoting.hidden = !o;
@@ -229,7 +230,7 @@ export function createComposer(app, { convId, onEditLast }) {
     const next = other ? 'yourself' : other2?.name;
     chip.setAttribute('aria-label', `Writing as ${other ? sender.name : 'yourself'}. Switch to ${next}`);
     chip.title = `Write as ${next} (Alt+↑/↓)`;
-    ta.placeholder = other ? `Message as ${clip(firstName(sender.name), 16)}` : `Message ${d.group && s.settings.chatStyle === 'workspace' ? '#' : ''}${clip(d.name)}`;
+    ta.placeholder = threadId ? (other ? `Reply as ${clip(firstName(sender.name), 16)}` : 'Reply in thread') : other ? `Message as ${clip(firstName(sender.name), 16)}` : `Message ${d.group && s.settings.chatStyle === 'workspace' ? '#' : ''}${clip(d.name)}`;
     ta.setAttribute('enterkeyhint', s.settings.enterToSend ? 'send' : 'enter');
     const sendKeys = s.settings.enterToSend ? [h('kbd', null, 'Shift'), ' ', h('kbd', null, 'Enter'), ' new line'] : [h('kbd', null, isMac ? '⌘' : 'Ctrl'), ' ', h('kbd', null, 'Enter'), ' send'];
     mount(hint, h('kbd', null, 'Alt'), ' ', h('kbd', null, '↑'), h('kbd', null, '↓'), ' switch sender · ', sendKeys);

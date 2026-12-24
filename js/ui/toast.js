@@ -24,7 +24,7 @@ export function errText(e) {
 let host;
 /** Keep toasts clear of the message box, or of the tab bar on phones. */
 function lift() {
-  const below = document.querySelector('.composer')?.offsetHeight || document.getElementById('tabbar')?.offsetHeight || 0;
+  const below = Math.max(0, ...[...document.querySelectorAll('.composer')].map((c) => c.offsetHeight)) || document.getElementById('tabbar')?.offsetHeight || 0;
   host.style.setProperty('--lift', `${below}px`);
 }
 

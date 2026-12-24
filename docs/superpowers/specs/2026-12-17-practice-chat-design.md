@@ -205,6 +205,15 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - **Backups:** the new fields are optional and the backup version stays 1. Older backups import unchanged. Malformed new fields are dropped rather than failing the import.
 - `js/ui/press.js` holds the long press, right-click and swipe handling for both messages and the chat list.
 
+**2026-12-24, threads.**
+
+- A message may have `threadId`, the id of the message whose thread it belongs to. Threads don't nest: replying inside one adds to the same thread.
+- **Workspace style** leaves thread replies out of the chat and shows "3 replies" under the first message. The thread opens in a pane beside the chat from 1100px, and on top of it below that. It has its own message box and draft; who you're writing as is shared with the chat.
+- **Chat style** has no thread pane. The same messages show in the chat, quoting the first one, so switching style never hides anything.
+- If the first message is deleted, its thread stays, under "Original message deleted".
+- Thread replies count as the chat's latest activity (preview, order, your turn). A search result inside a thread opens the thread.
+- Backups: optional field, version still 1. A `threadId` pointing into another chat or another thread is dropped on import, which leaves an ordinary message.
+
 ## Left to the builder
 
 - Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.
