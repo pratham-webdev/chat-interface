@@ -9,7 +9,9 @@ import { duration } from '../util/time.js';
 
 /* ---------------- Recording ---------------- */
 
-const LIVE_BARS = 28;
+const LIVE_BARS = 160; // enough for the widest box; the rest is cut off on the left
+const BAR_STEP = 5; // px from one bar to the next
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 let active = null; // only one recording at a time
 
 /**
@@ -19,12 +21,13 @@ let active = null; // only one recording at a time
 export function createRecorder(getBox, { onSend, done }) {
   if (!canRecord()) return { button: null, el: null };
   const time = h('span', { class: 'rec-t', role: 'timer' });
-  const bars = h('span', { class: 'rec-b', 'aria-hidden': 'true' });
+  const bars = h('span', { class: 'rec-w' });
   const trash = h('button', { class: 'emo-btn', type: 'button', 'aria-label': 'Discard recording', title: 'Discard (Esc)', onclick: () => cancel() }, icon('trash', 20));
+  const hold = h('button', { class: 'emo-btn', type: 'button', onclick: () => { const { rec } = mine; if (rec.paused) rec.resume(); else rec.pause(); tick(); } });
   const send = h('button', { class: 'send', type: 'button', 'aria-label': 'Send voice message', title: 'Send voice message', onclick: () => finish() }, icon('send', 18));
   const el = h('div', { class: 'rec', role: 'group', 'aria-label': 'Recording', hidden: true, onkeydown: (e) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
-  } }, trash, h('span', { class: 'rec-dot', 'aria-hidden': 'true' }), time, bars, send);
+  } }, trash, h('span', { class: 'rec-dot', 'aria-hidden': 'true' }), time, h('span', { class: 'rec-b', 'aria-hidden': 'true' }, bars), hold, send);
   const button = h('button', { class: 'mic', type: 'button', 'aria-label': 'Record a voice message', title: 'Record a voice message', onclick: start }, icon('mic', 21));
   let mine = null; // { rec, tick, release }
 
@@ -55,10 +58,25 @@ export function createRecorder(getBox, { onSend, done }) {
     const { rec } = mine;
     if (rec.live && rec.ms >= MAX_MS) { rec.stop(); toast('That’s the longest a voice message can be. Send it or discard it.'); }
     time.textContent = duration(rec.ms);
-    el.classList.toggle('live', rec.live);
-    if (!rec.live) return;
+    const running = rec.live && !rec.paused;
+    el.classList.toggle('live', running);
+    paintHold(rec);
+    if (!running) return;
     bars.firstChild.remove();
     bars.append(h('i', { style: { height: `${Math.round(12 + 88 * rec.level())}%` } }));
+    // The new bar slides in rather than jumping.
+    if (!still.matches) bars.animate({ transform: [`translateX(${BAR_STEP}px)`, 'none'] }, 100);
+  }
+
+  function paintHold(rec) {
+    const state = !rec.live ? 'stopped' : rec.paused ? 'paused' : 'on';
+    if (hold.dataset.state === state) return;
+    hold.dataset.state = state;
+    hold.hidden = state === 'stopped';
+    const label = state === 'paused' ? 'Continue recording' : 'Pause recording';
+    hold.setAttribute('aria-label', label);
+    hold.title = label;
+    hold.replaceChildren(icon(state === 'paused' ? 'mic' : 'pause', 20));
   }
 
   function close() {

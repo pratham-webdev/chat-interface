@@ -8,6 +8,18 @@ const fail = (code) => Object.assign(new Error(code), { code });
 
 export const canRecord = () => typeof MediaRecorder === 'function' && !!navigator.mediaDevices?.getUserMedia;
 
+/** Time spent running, without the pauses. now: a clock in ms. */
+export function stopwatch(now = () => performance.now()) {
+  let total = 0;
+  let from = now(); // null while paused or stopped
+  return {
+    get ms() { return total + (from === null ? 0 : now() - from); },
+    get running() { return from !== null; },
+    pause() { if (from !== null) { total += now() - from; from = null; } },
+    resume() { from ??= now(); },
+  };
+}
+
 /** Ask for the microphone and start. Throws MIC_BLOCKED, NO_MIC or MIC_FAILED. */
 export async function startRecording() {
   let stream;
@@ -29,11 +41,12 @@ export async function startRecording() {
     release();
     throw fail('MIC_FAILED');
   }
-  const began = performance.now();
-  let length = null; // set once it has stopped
+  const watch = stopwatch();
+  let live = true;
   const meter = levelMeter(stream);
   const stop = () => {
-    if (length === null) length = performance.now() - began;
+    live = false;
+    watch.pause();
     if (rec.state !== 'inactive') rec.stop();
     release();
     meter.close();
@@ -42,8 +55,12 @@ export async function startRecording() {
   rec.addEventListener('stop', stop);
 
   return {
-    get ms() { return length ?? performance.now() - began; },
-    get live() { return length === null; },
+    get ms() { return watch.ms; },
+    /** Not stopped yet; it may be paused. */
+    get live() { return live; },
+    get paused() { return live && !watch.running; },
+    pause() { if (live && rec.state === 'recording') { rec.pause(); watch.pause(); } },
+    resume() { if (live && rec.state === 'paused') { rec.resume(); watch.resume(); } },
     level: meter.level,
     stop,
     /** → { kind, duration, peaks, type, data }. Throws TOO_SHORT. */
@@ -51,6 +68,7 @@ export async function startRecording() {
       stop();
       await stopped;
       const blob = new Blob(chunks);
+      const length = watch.ms;
       if (length < MIN_MS || !blob.size) throw fail('TOO_SHORT');
       const data = await blob.arrayBuffer();
       const { duration, peaks } = await measure(data.slice(0), length);

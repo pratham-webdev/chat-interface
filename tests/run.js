@@ -2,7 +2,7 @@
 import { openDB, deleteDB, tx, req } from '../js/db.js';
 import { createRepo, ME } from '../js/repo.js';
 import { preparePhoto } from '../js/util/photo.js';
-import { shape } from '../js/util/record.js';
+import { shape, stopwatch } from '../js/util/record.js';
 import { duration } from '../js/util/time.js';
 import { dayKey, keyOf, firstByDay, monthWeeks, firstWeekday } from '../js/util/days.js';
 import { findMatches } from '../js/ui/find-bar.js';
@@ -572,6 +572,15 @@ test('voice messages: stored, exported and checked', async () => {
   await r.importAll(backup);
   eq(await bytesOf(r, m.id), 'audio/webm:9,8');
   eq(JSON.stringify((await r.listMessages(c.id))[0].media), JSON.stringify(m.media));
+});
+
+test('recorded time leaves out the pauses', () => {
+  let t = 1000;
+  const w = stopwatch(() => t);
+  t += 500; eq(w.ms, 500);
+  w.pause(); t += 9000; eq(w.ms, 500); w.pause(); eq(w.running, false);
+  w.resume(); w.resume(); t += 250; eq(w.ms, 750); eq(w.running, true);
+  w.pause(); w.resume(); t += 1; w.pause(); t += 99; eq(w.ms, 751);
 });
 
 test('the shape of a recording', () => {

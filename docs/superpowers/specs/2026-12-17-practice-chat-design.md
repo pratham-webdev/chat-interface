@@ -260,6 +260,8 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - From 1100px it sits to the right of the chat, in the space a thread uses, so only one of the two is open. Narrower, it covers the chat, and Back or Esc closes it. Going from a group to a member keeps a way back.
 - Opened from a chat's name, its menus, and a name in People. Someone you haven't written to yet has a page too.
 
+**2026-12-24, message box.** In Workspace style the row of keyboard hints shows only while the box is focused and has text; its space is kept, and the Send button's tooltip has the same hints. Recording has a taller wave in the accent colour that slides (it steps with reduced motion), a larger timer, and pause and continue. The length and the 15 minute limit count only what was recorded.
+
 ## Left to the builder
 
 - Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.
