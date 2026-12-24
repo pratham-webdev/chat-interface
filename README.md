@@ -69,6 +69,7 @@ The search box finds chats by name or member, and messages by what they say. Pic
 - **On a phone:** press and hold a message for its menu. Back closes whatever is open, then the chat.
 
 - **Whose turn:** a dot in the chat list marks chats where the other person wrote last. The ticks on your messages are only for looks; they turn coloured once someone has written back.
+- **Delete a chat:** press and hold (or right-click) it in the list, or use the menu at the top of the chat. It asks first, because it can't be undone.
 - **Search in a chat:** the search button on top, or Ctrl/⌘+Shift+F. Enter steps to older matches, Shift+Enter to newer.
 - **Jump to a date:** tap any date in a chat, or use the chat's menu.
 - **Your place is kept:** a chat you left scrolled up opens there again. The round arrow goes to the newest message.
@@ -123,6 +124,7 @@ Manual, before a release:
 - [ ] Profile pages: a person, a group, a member and back, a deleted person, someone without a chat. At desktop and phone size, closing with Back and Esc.
 - [ ] Voice message: pause, wait, continue, send. The length leaves out the pause, and it plays without a gap.
 - [ ] Offline, on the live site: open it twice, turn on airplane mode, reload: it opens with your chats. After a change is published, the next online visit shows it.
+- [ ] Delete a chat from the list, from its own menu and from its profile page; Cancel keeps it. People stay.
 - [ ] A 300-character unbroken word wraps.
 - [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
 - [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.

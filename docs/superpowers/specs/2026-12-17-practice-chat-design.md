@@ -270,6 +270,8 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - **Shared address:** cache names start with `practice-chat-files`; no other caches are touched. Chats are never put there.
 - **Way out:** `docs/remove-offline.js`, tested along with the rest.
 
+**2026-12-24, deleting a chat.** Also in the chat list's menu and the menu at the top of a chat, not only on the profile page. It always asks first, because it can't be undone.
+
 ## Left to the builder
 
 - Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.
