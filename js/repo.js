@@ -2,6 +2,8 @@
 // Every multi-record change happens inside one transaction, so the data is never half-written.
 import { tx, req, STORES } from './db.js';
 import { PALETTE, defaultColor } from './util/avatar.js';
+import { matcher } from './util/find.js';
+import { plainText } from './util/format.js';
 
 export const ME = 'me';
 export const LIMITS = { name: 80, about: 500, text: 20000 };
@@ -219,6 +221,14 @@ export function createRepo(db) {
     return tx(db, ['messages'], 'readonly', (t) => req(t.objectStore('messages').index('byConv').getAll(byConvRange(convId))));
   }
 
+  /** Every message whose text (without formatting marks) contains the query, newest first. */
+  async function searchMessages(query) {
+    const re = matcher(query);
+    if (!re) return [];
+    const all = await getAll('messages');
+    return all.filter((m) => re.test(plainText(m.text))).sort((a, b) => b.createdAt - a.createdAt);
+  }
+
   function sendMessage(convId, senderId, text) {
     let clean;
     try { clean = cleanText(text); } catch (e) { return Promise.reject(e); }
@@ -276,7 +286,16 @@ export function createRepo(db) {
       const m = await mustGet(msgs, id);
       await req(msgs.delete(id));
       const c = await mustGet(t.objectStore('conversations'), m.conversationId);
-      return { conversation: await refreshLast(t, c) };
+      return { message: m, conversation: await refreshLast(t, c) };
+    });
+  }
+
+  /** Put a deleted message back exactly as it was: same id, time and place in the chat. */
+  function restoreMessage(message) {
+    return tx(db, ['conversations', 'messages'], 'readwrite', async (t) => {
+      const c = await mustGet(t.objectStore('conversations'), message.conversationId);
+      await req(t.objectStore('messages').put(message));
+      return { message, conversation: await refreshLast(t, c) };
     });
   }
 
@@ -312,7 +331,7 @@ export function createRepo(db) {
   return {
     ensureMe, listPeople, createPerson, updatePerson, softDeletePerson,
     listConversations, openDirect, createGroup, updateGroup, deleteConversation, markOpened,
-    listMessages, sendMessage, editMessage, changeSender, deleteMessage,
+    listMessages, searchMessages, sendMessage, editMessage, changeSender, deleteMessage, restoreMessage,
     exportAll, importAll, wipe,
   };
 }

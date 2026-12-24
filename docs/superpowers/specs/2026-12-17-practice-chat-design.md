@@ -130,10 +130,11 @@ Both styles share one DOM and one set of features; only CSS, scoped by `html[dat
 
 Shared behaviour:
 
-- **Sidebar order:** conversations sorted by `updatedAt`, newest first. Previews include the sender's name in groups. Search filters by chat name and member names (not message contents in v1).
+- **Sidebar order:** conversations sorted by `updatedAt`, newest first. Previews include the sender's name in groups. Search filters chats by name and member names, and lists matching **messages** below them, newest first (up to 50 shown). Choosing one opens its chat at that message, flashes it and highlights the match. Clearing the search clears the highlight.
 - **Chat header:** the name and the members. Clicking it opens edit: rename the group, add or remove members, or delete the chat.
 - **Grouping:** consecutive messages from one sender are grouped. Day separators appear between days.
-- **Message actions:** a menu or toolbar (depending on the style) offers **Edit** (edits in place; shows "edited"), **Change sender** (pick another current member; the message keeps its place and time; no "edited" marker, because it fixes a slip rather than changing the content), and **Delete** (with a confirmation).
+- **Message actions:** a menu or toolbar (depending on the style) offers **Edit** (edits in place; shows "edited"), **Change sender** (pick another current member; the message keeps its place and time; no "edited" marker, because it fixes a slip rather than changing the content), and **Delete** (at once, with **Undo** offered for 6 seconds instead of a confirmation; deletes made while it shows join the same offer. Undo restores the message with its original id, time and place. Deleting a chat, a person or all data still asks first).
+- **Formatting:** message text is stored exactly as typed and formatted when shown: `*bold*` (or `**bold**`), `_italic_`, `~strikethrough~`, `` `code` ``, lines starting `- ` or `1. ` as lists, and `http(s)://`, `www.` and email links. Marks count only at word edges, so `2 * 3 * 4` and `snake_case` stay as typed. Links open in a new tab with no referrer and only when tapped; there are no previews, because fetching one would leave the browser. Sidebar previews and search use the text without its marks.
 - **Composer:** an auto-growing textarea. Enter sends and Shift+Enter adds a newline; a setting can flip this.
 - **Empty states:** when there are no chats, a first-run prompt offers to create a person or a group.
 - **Narrow screens (< 720px):** one pane at a time. The list shows first; opening a chat shows a back button. In both styles, the rail becomes a bottom tab bar (Chats, People, Settings).
@@ -159,7 +160,7 @@ Shared behaviour:
 - `store.js` holds `{ people, conversations, activeConversationId, messagesByConversation, composerSenderId }` and exposes `getState()`, `update(fn)` and `subscribe(fn)`.
 - Each view re-renders its own region when the slices it cares about change. The sidebar re-renders fully; it's small.
 - The message list loads a conversation's messages when it opens. Sending a message appends one node rather than re-rendering the whole list, then scrolls to the bottom (unless the user has scrolled up).
-- User-entered text is only ever inserted through `textContent`. `innerHTML` is never used with data.
+- User-entered text is only ever inserted as text nodes (formatting builds elements around them; link addresses must parse as `http(s)` or be `mailto:`). `innerHTML` is never used with data.
 - Icons are inline SVG in the JavaScript and CSS. Nothing is fetched from outside the site.
 
 ### Testing

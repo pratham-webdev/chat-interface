@@ -11,6 +11,7 @@ import { initRail } from './ui/rail.js';
 import { initSidebar } from './ui/sidebar.js';
 import { initChat } from './ui/chat.js';
 import { trackViewport } from './ui/viewport.js';
+import { dropUndo } from './ui/undo.js';
 import { trackChatView } from './ui/back.js';
 import { allDrafts, setDraft, clearDrafts } from './drafts.js';
 
@@ -41,6 +42,23 @@ function createActions(repo, store) {
   const get = () => store.getState();
   const set = (fn) => store.update(fn);
   let openSeq = 0; // the latest openConversation wins; deletes cancel in-flight opens
+  let searchSeq = 0;
+  let searchTimer = 0;
+
+  async function runSearch() {
+    const query = get().query.trim();
+    const seq = ++searchSeq;
+    if (!query) {
+      if (get().found) set((s) => { s.found = null; });
+      return;
+    }
+    const items = await repo.searchMessages(query);
+    if (seq === searchSeq) set((s) => { s.found = { query, items }; });
+  }
+  function queueSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => runSearch().catch(console.error), get().query.trim() ? 120 : 0);
+  }
 
   const actions = {
     async refreshPeople() {
@@ -52,10 +70,11 @@ function createActions(repo, store) {
       set((s) => { s.conversations = conversations; });
     },
 
-    async openConversation(id) {
+    /** jump: { id, query } scrolls to that message and highlights the query in it. */
+    async openConversation(id, { jump = null } = {}) {
       const seq = ++openSeq;
       if (!id) {
-        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); });
+        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; });
         return;
       }
       const conv = await repo.markOpened(id);
@@ -71,6 +90,7 @@ function createActions(repo, store) {
         s.senderLocked = false;
         s.drafts = allDrafts();
         s.view = 'chat';
+        s.jump = jump;
       });
       actions.setSettings({ lastConversationId: id });
     },
@@ -125,9 +145,20 @@ function createActions(repo, store) {
       });
     },
     async deleteMessage(id) {
-      const { conversation } = await repo.deleteMessage(id);
+      const { message, conversation } = await repo.deleteMessage(id);
       set((s) => {
         s.messages = s.messages.filter((m) => m.id !== id);
+        s.conversations = replaceConv(s.conversations, conversation);
+      });
+      return message;
+    },
+    async restoreMessage(deleted) {
+      const { message, conversation } = await repo.restoreMessage(deleted);
+      set((s) => {
+        if (s.activeId === conversation.id) {
+          s.messages = [...s.messages.filter((m) => m.id !== message.id), message]
+            .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+        }
         s.conversations = replaceConv(s.conversations, conversation);
       });
     },
@@ -198,6 +229,7 @@ function createActions(repo, store) {
       let data;
       try { data = JSON.parse(await file.text()); } catch { throw Object.assign(new Error('Not JSON'), { code: 'INVALID_IMPORT' }); }
       const counts = await repo.importAll(data);
+      dropUndo();
       await repo.ensureMe();
       const [people, conversations] = await Promise.all([repo.listPeople(), repo.listConversations()]);
       openSeq++;
@@ -206,7 +238,7 @@ function createActions(repo, store) {
       set((s) => {
         s.people = new Map(people.map((p) => [p.id, p]));
         s.conversations = conversations;
-        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts();
+        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null;
       });
       actions.setSettings({ lastConversationId: null });
       return counts;
@@ -219,8 +251,22 @@ function createActions(repo, store) {
     },
 
     setFilter(filter) { set((s) => { s.filter = filter; }); },
-    setQuery(query) { set((s) => { s.query = query; }); },
+    setQuery(query) {
+      set((s) => {
+        s.query = query;
+        if (!query.trim()) s.jump = null; // also clears the highlight in the open chat
+      });
+      queueSearch();
+    },
   };
+
+  // Every send, edit, delete or import replaces the conversation list, so an open search stays current.
+  let lastConvs = get().conversations;
+  store.subscribe((s) => {
+    if (s.conversations === lastConvs) return;
+    lastConvs = s.conversations;
+    if (s.query.trim()) queueSearch();
+  });
   return actions;
 }
 
@@ -271,7 +317,7 @@ async function boot() {
 
     const store = createStore({
       people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME, senderLocked: false, drafts: allDrafts(),
-      filter: 'all', query: '', view: 'list', settings,
+      filter: 'all', query: '', found: null, jump: null, view: 'list', settings,
     });
     const actions = createActions(repo, store);
     const app = { repo, store, actions };

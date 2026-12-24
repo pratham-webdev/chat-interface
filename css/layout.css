@@ -106,7 +106,6 @@ kbd { font: 11px var(--mono); background: var(--panel-2); border: 1px solid var(
 .edit-box .edit-ta { min-height: 44px; font-size: 15px; resize: none; background: var(--panel); }
 .edit-x { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex-wrap: wrap; font-size: 12.5px; }
 .edit-x .muted { margin-right: auto; }
-q.quote { display: block; margin: 4px 0 2px; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--panel-2); border-radius: 0 8px 8px 0; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; quotes: none; }
 
 /* Emoji picker */
 .emo-btn { flex: none; display: grid; place-items: center; color: var(--ink-2); border-radius: 999px; }
@@ -143,6 +142,31 @@ q.quote { display: block; margin: 4px 0 2px; padding: 8px 12px; border-left: 3px
   .ep-e { height: 44px; font-size: 27px; }
   .ep-grid { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); }
 }
+
+/* Message search results (sidebar) and the message you jump to */
+.mr-h { font-size: 13px; font-weight: 650; color: var(--ink-2); padding: 12px 16px 4px; }
+.mr { width: 100%; display: flex; flex-direction: column; gap: 1px; padding: 9px 16px; min-height: 56px; text-align: left; }
+.mr:hover { background: var(--panel-2); }
+.mr:focus-visible { outline-offset: -2px; }
+.mr-t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.mr-n { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-tm { flex: none; font-size: 12px; color: var(--ink-3); }
+.mr-p { font-size: 14px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-p mark, ::highlight(found) { background: var(--found); color: var(--ink); }
+.mr-p mark { border-radius: 3px; }
+.mr-more { padding: 8px 16px 16px; font-size: 13px; color: var(--ink-3); }
+.rm.flash, .bm.flash .b { animation: msg-flash 1.8s ease-out; }
+@keyframes msg-flash { 0%, 35% { background-color: color-mix(in srgb, var(--accent) 32%, var(--panel)); } }
+@media (prefers-reduced-motion: reduce) { .rm.flash, .bm.flash .b { background-color: color-mix(in srgb, var(--accent) 32%, var(--panel)); } }
+
+/* Formatted message text */
+.tx a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+.tx a:hover { text-decoration-thickness: 2px; }
+.tx strong { font-weight: 700; }
+.tx code { font: .9em var(--mono); background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 5px; padding: 1px 4px; }
+.tx ul, .tx ol { margin: 3px 0; padding-left: 1.5em; white-space: normal; }
+.tx ol { padding-left: 2.1em; }
+.tx li { white-space: pre-wrap; }
 
 /* ---------- Who you're writing as ---------- */
 .box.grp .as-strip { display: flex; }

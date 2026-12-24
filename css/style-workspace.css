@@ -56,6 +56,13 @@
 [data-style="workspace"] #sidebar .it.on .muted { color: rgb(255 255 255 / .82); }
 [data-style="workspace"] .sb-empty .btn { background: rgb(255 255 255 / .12); color: #fff; }
 
+[data-style="workspace"] .mr-sec { margin-top: 6px; }
+[data-style="workspace"] .mr-h { font-weight: 400; font-size: 13.5px; color: var(--side-dim); padding: 8px 8px 4px; }
+[data-style="workspace"] .mr { padding: 7px 8px; border-radius: 7px; }
+[data-style="workspace"] .mr:hover { background: var(--side-hover); }
+[data-style="workspace"] .mr-tm, [data-style="workspace"] .mr-p, [data-style="workspace"] .mr-more { color: var(--side-dim); }
+[data-style="workspace"] .mr-more { padding-inline: 8px; }
+
 /* Main pane */
 [data-style="workspace"] #chat { background: var(--panel); margin: 6px 6px 6px 0; border-radius: 10px; }
 [data-style="workspace"] .ch { border-bottom: 1px solid var(--line); }
