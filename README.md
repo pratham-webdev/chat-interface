@@ -63,7 +63,7 @@ The search box finds chats by name or member, and messages by what they say. Pic
 - **Reactions:** the row of emoji at the top of a message's menu. You react as whoever you're writing as; tap a reaction to add or take back yours. Chat style keeps one reaction per person, Workspace style allows several.
 - **Emoji and photos (Chat style on a phone):** a quick row above the keyboard has your five latest emoji, all emoji, photos and the camera. Prefer less on screen? Choose *Shortcuts* in Settings: photos and camera sit in the empty box until you type, then everything is behind a plus. On a computer both buttons are in the box.
 - **Photos:** use the photo button, paste, or drop them on the chat. Tap a photo to see it full screen or save it. They're made smaller to save space, and details such as where they were taken are removed. They stay on your device and are part of your backups, which makes those files bigger.
-- **Voice messages:** press the microphone, talk, then Send. Discard with the bin or Esc. Leaving the chat discards the recording. Switch who you're writing as first (or while recording) to speak as someone else. Recordings stay on your device and are part of your backups.
+- **Voice messages:** press the microphone, talk, then Send. You can pause and continue. Discard with the bin or Esc. Leaving the chat discards the recording. Switch who you're writing as first (or while recording) to speak as someone else. Recordings stay on your device and are part of your backups.
 - **Pins and archive:** press and hold (or right-click) a chat to pin it to the top or archive it. On a phone, swipe it right to pin or left to archive. Writing in an archived chat brings it back.
 - **On a phone:** press and hold a message for its menu. Back closes whatever is open, then the chat.
 
@@ -120,6 +120,7 @@ Manual, before a release:
 - [ ] Jump to a date with the mouse, by touch and with only the keyboard.
 - [ ] Search in a chat, in both styles, with a match inside a thread at phone size.
 - [ ] Profile pages: a person, a group, a member and back, a deleted person, someone without a chat. At desktop and phone size, closing with Back and Esc.
+- [ ] Voice message: pause, wait, continue, send. The length leaves out the pause, and it plays without a gap.
 - [ ] A 300-character unbroken word wraps.
 - [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
 - [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.

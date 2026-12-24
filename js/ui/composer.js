@@ -329,6 +329,7 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
     ta.placeholder = threadId ? (other ? `Reply as ${clip(firstName(sender.name), 16)}` : 'Reply in thread') : other ? `Message as ${clip(firstName(sender.name), 16)}` : `Message ${d.group && s.settings.chatStyle === 'workspace' ? '#' : ''}${clip(d.name)}`;
     ta.setAttribute('enterkeyhint', s.settings.enterToSend ? 'send' : 'enter');
     const sendKeys = s.settings.enterToSend ? [h('kbd', null, 'Shift'), ' ', h('kbd', null, 'Enter'), ' new line'] : [h('kbd', null, isMac ? '⌘' : 'Ctrl'), ' ', h('kbd', null, 'Enter'), ' send'];
+    send.title = s.settings.enterToSend ? 'Send (Enter). Shift+Enter for a new line' : `Send (${isMac ? '⌘' : 'Ctrl'}+Enter)`;
     mount(hint, h('kbd', null, 'Alt'), ' ', h('kbd', null, '↑'), h('kbd', null, '↓'), ' switch sender · ', sendKeys);
     autosize();
   }
