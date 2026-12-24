@@ -157,3 +157,11 @@
   [data-style="chat"] .box.typed .att-btn { display: none; } /* room for what you're typing */
   [data-style="chat"] .box.typed textarea.in { padding-right: 11px; }
 }
+
+/* Voice messages: the microphone takes Send's place while there's nothing to send */
+[data-style="chat"] .mic { grid-area: send; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+[data-style="chat"] .mic:hover { background: var(--accent); color: var(--accent-ink); }
+[data-style="chat"] .box.ready .mic, [data-style="chat"] .box.can-rec:not(.ready) .tb > .send { display: none; }
+[data-style="chat"] .rec { grid-row: -2; grid-column: 2 / -1; }
+[data-style="chat"] .box.grp .rec { grid-column: 1 / -1; }
+[data-style="chat"] .vo { padding: 3px 0 0 1px; }

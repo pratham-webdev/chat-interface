@@ -4,7 +4,7 @@ A private, local-only chat app for practising conversations. You create pretend 
 
 - **Two looks:** *Chat style* (a personal messenger) and *Workspace style* (a team tool). Switch in Settings.
 - **Light, dark or system theme.**
-- **Nothing leaves your browser.** Chats and photos are stored in your browser's IndexedDB and settings in localStorage. There's no server, no account, no analytics and no third-party requests.
+- **Nothing leaves your browser.** Chats, photos and voice messages are stored in your browser's IndexedDB and settings in localStorage. There's no server, no account, no analytics and no third-party requests.
 - **Back up with Export / Import** in Settings, because clearing your browser data deletes your chats.
 
 ## Run it locally
@@ -62,6 +62,7 @@ The search box finds chats by name or member, and messages by what they say. Pic
 - **Threads (Workspace style):** choose Reply in thread, or press T on a message. Replies stay out of the main chat, under a "3 replies" link. In Chat style they show in the chat as replies that quote the first message.
 - **Reactions:** the row of emoji at the top of a message's menu. You react as whoever you're writing as; tap a reaction to add or take back yours. Chat style keeps one reaction per person, Workspace style allows several.
 - **Photos:** use the photo button, paste, or drop them on the chat. Tap a photo to see it full screen or save it. They're made smaller to save space, and details such as where they were taken are removed. They stay on your device and are part of your backups, which makes those files bigger.
+- **Voice messages:** press the microphone, talk, then Send. Discard with the bin or Esc. Leaving the chat discards the recording. Switch who you're writing as first (or while recording) to speak as someone else. Recordings stay on your device and are part of your backups.
 - **Pins:** press and hold (or right-click) a chat to pin it to the top.
 - **On a phone:** press and hold a message for its menu. Back closes whatever is open, then the chat.
 
@@ -98,7 +99,9 @@ Manual, before a release:
 - [ ] React from the menu and with More emoji, as yourself and as someone else, in both styles.
 - [ ] Pin a chat with a long press and a right-click; it stays on top when another chat gets a message.
 - [ ] Photos: choose several, take one with a phone's camera, paste one and drop one. The text becomes the first one's caption. Full screen: arrows, swipe, Save, Esc and Back.
-- [ ] Export with photos, delete all data, import: the photos are back. A backup made before photos existed still imports.
+- [ ] Voice messages: allow and block the microphone; send, discard, leave the chat while recording; play, drag, change speed. On a phone, the microphone light goes off afterwards.
+- [ ] A backup made in Chrome imports in Safari, and its voice messages play (or say they can't).
+- [ ] Export with photos and voice messages, delete all data, import: they are back. A backup made before photos existed still imports.
 - [ ] A 300-character unbroken word wraps.
 - [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
 - [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.

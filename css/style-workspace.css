@@ -190,3 +190,9 @@
 [data-style="workspace"] .ph { margin: 4px 0; border: 1px solid var(--line); }
 [data-style="workspace"] .att-btn { width: 32px; height: 30px; border-radius: 7px; }
 [data-style="workspace"] .tray { padding: 10px 12px 2px; }
+
+/* Voice messages */
+[data-style="workspace"] .mic { width: 32px; height: 30px; border-radius: 7px; }
+[data-style="workspace"] .rec { padding: 0 8px 8px; }
+[data-style="workspace"] .rec .send { width: 44px; height: 36px; }
+[data-style="workspace"] .vo { margin: 4px 0; padding: 6px 10px 6px 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }

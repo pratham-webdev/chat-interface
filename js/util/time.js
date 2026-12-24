@@ -20,6 +20,12 @@ export function clock(ts) {
 }
 
 /** Sidebar timestamps: 10:42 · Yesterday · Tue · Dec 9 · Dec 9, 2025 */
+/** 75000 → "1:15" */
+export function duration(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export function shortTime(ts) {
   if (!valid(ts)) return '';
   const d = daysAgo(ts);

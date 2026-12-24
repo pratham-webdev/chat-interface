@@ -5,11 +5,12 @@ import { icon } from './icons.js';
 import { plainText } from '../util/format.js';
 import { richText } from './richtext.js';
 import { ME } from '../repo.js';
-import { personOf } from './model.js';
+import { personOf, MEDIA_LABEL } from './model.js';
 import { emojiCount } from '../util/emoji-only.js';
 import { photoEl, photoThumb, reuseMedia } from './media.js';
+import { voiceEl } from './voice.js';
 import { matcher } from '../util/find.js';
-import { shortTime, clock, dayLabel, sameDay, fullTime } from '../util/time.js';
+import { shortTime, clock, duration, dayLabel, sameDay, fullTime } from '../util/time.js';
 
 const RUN_GAP = 5 * 60 * 1000;
 
@@ -28,12 +29,14 @@ function quote(m, { byId, people, style }) {
   if (!o) return h('div', { class: 'rq gone' }, 'Original message deleted');
   const p = personOf(people, o.senderId);
   return h('button', { class: 'rq', type: 'button', tabindex: '-1', dataset: { act: 'goto', to: o.id, c: p.color }, 'aria-label': `In reply to ${o.senderId === ME ? 'you' : p.name}: ${quoteText(o)}` },
-    o.media ? photoThumb(o) : null,
+    isPhoto(o) ? photoThumb(o) : null,
     h('span', { class: 'rq-n' }, o.senderId === ME ? 'You' : nameOf(p)),
     h('span', { class: 'rq-t' }, quoteText(o)));
 }
 /** A message on one line. */
-export const quoteText = (m) => plainText(m.text).replace(/\s+/g, ' ').trim().slice(0, 300) || (m.media ? 'Photo' : '');
+export const quoteText = (m) => plainText(m.text).replace(/\s+/g, ' ').trim().slice(0, 300) || (m.media ? `${MEDIA_LABEL[m.media.kind]}${m.media.duration ? ` (${duration(m.media.duration)})` : ''}` : '');
+const mediaEl = (m, p) => (!m.media ? null : (m.media.kind === 'voice' ? voiceEl : photoEl)(m, whoSent(m, p)));
+const isPhoto = (m) => m?.media?.kind === 'photo';
 const whoSent = (m, p) => (m.senderId === ME ? 'you' : p.name);
 
 function reactions(m, { people, style }) {
@@ -57,13 +60,13 @@ function big(m) {
 function bubble(m, p, { first, last, group, answered, ctx }) {
   const me = m.senderId === ME;
   return h('div', {
-    class: `msg bm${m.reactions?.length ? ' has-rx' : ''}${m.media ? ' has-ph' : ''}${m.media && !m.text ? ' no-cap' : ''}${me ? ' me' : ''}${first ? ' first' : ''}${last ? ' last' : ''}`,
+    class: `msg bm${m.reactions?.length ? ' has-rx' : ''}${isPhoto(m) ? ' has-ph' : ''}${isPhoto(m) && !m.text ? ' no-cap' : ''}${me ? ' me' : ''}${first ? ' first' : ''}${last ? ' last' : ''}`,
     dataset: { id: m.id, c: p.color, ...big(m) }, tabindex: '-1',
   },
   h('div', { class: 'b' },
     !me && group && first ? h('div', { class: `who${p.deletedAt ? ' deleted' : ''}` }, nameOf(p)) : null,
     quote(m, ctx),
-    m.media ? photoEl(m, whoSent(m, p)) : null,
+    mediaEl(m, p),
     m.text || !m.media ? h('span', { class: 'tx' }, richText(m.text)) : null,
     h('span', { class: 'tm', title: fullTime(m.createdAt) }, m.editedAt ? 'edited · ' : '', clock(m.createdAt),
       // Purely for looks: they turn coloured once someone has written back.
@@ -115,7 +118,7 @@ function row(m, p, { first, ctx }) {
       me ? h('span', { class: 'you' }, 'you') : null,
       h('span', { class: 'tm', title: fullTime(m.createdAt) }, clock(m.createdAt))) : null,
     quote(m, ctx),
-    m.media ? photoEl(m, whoSent(m, p)) : null,
+    mediaEl(m, p),
     m.text || !m.media || m.editedAt ? h('div', { class: 'tx' }, richText(m.text), m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null) : null,
     reactions(m, ctx),
     ctx.thread ? null : threadLink(m.id, ctx)),
@@ -123,7 +126,7 @@ function row(m, p, { first, ctx }) {
     tool('react', 'smileplus', 'Add reaction'),
     ctx.thread ? null : [tool('thread', 'thread', 'Reply in thread'), tool('reply', 'reply', 'Reply with a quote')],
     m.text ? tool('copy', 'copy', 'Copy') : null,
-    tool('edit', 'pen', m.media ? 'Edit caption' : 'Edit'),
+    m.media?.kind === 'voice' ? null : tool('edit', 'pen', m.media ? 'Edit caption' : 'Edit'),
     tool('swap', 'swap', 'Change sender'),
     tool('delete', 'trash', 'Delete', 'del')));
 }
@@ -168,7 +171,7 @@ export function renderMessages(container, { messages, all = messages, people, co
 }
 
 // Things inside a message you can Tab to, once it's the current message.
-const INNER = '.tx a, .ph, button.rq, .rx-i, .th-link';
+const INNER = '.tx a, .ph, .vo button, .vo input, button.rq, .rx-i, .th-link';
 
 /** Make node the list's single Tab stop. Tab then moves on through its links, quote and reactions. */
 export function setTabStop(container, node) {

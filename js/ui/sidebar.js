@@ -8,7 +8,7 @@ import { attachPress } from './press.js';
 import { toast, toastError } from './toast.js';
 import { openChatDetails } from './dlg-group.js';
 import { ME } from '../repo.js';
-import { convDisplay, personOf, firstName, isYourTurn } from './model.js';
+import { convDisplay, personOf, firstName, isYourTurn, MEDIA_ICON, MEDIA_LABEL } from './model.js';
 import { shortTime, fullTime } from '../util/time.js';
 import { snippet } from '../util/find.js';
 import { plainText } from '../util/format.js';
@@ -23,7 +23,7 @@ function preview(conv, people, draft) {
   const m = conv.lastMessage;
   if (!m) return h('em', null, conv.type === 'group' ? 'New group' : 'No messages yet');
   const text = plainText(m.text.split('\n').find((l) => l.trim()) || m.text);
-  const line = m.media ? [icon('photo', 15), ' ', text || 'Photo'] : text;
+  const line = m.media ? [icon(MEDIA_ICON[m.media], 15), ' ', text || MEDIA_LABEL[m.media]] : text;
   if (m.senderId === ME) return ['You: ', line];
   if (conv.type === 'group') return [h('b', null, `${firstName(personOf(people, m.senderId).name)}: `), line];
   return line;

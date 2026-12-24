@@ -1,4 +1,4 @@
-// Shows photos in messages, quotes and the viewer. Bytes are read from storage only when a photo comes near the screen.
+// Files that belong to messages. Shows photos in messages, quotes and the viewer. Bytes are read from storage only when a photo comes near the screen.
 import { h } from './dom.js';
 import { icon } from './icons.js';
 
@@ -7,6 +7,7 @@ const urls = new Map(); // message id → Promise<url | null>, most recently use
 let repo;
 
 export function initMedia(r) { repo = r; }
+export const loadMedia = (id) => repo.getMedia(id);
 
 /** An address for a message's photo, or null when its file is missing. */
 export function mediaUrl(id) {
@@ -85,9 +86,9 @@ export function reuseMedia(container, nodes) {
   }
 }
 
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' };
 
-/** Download a message's photo as a file. */
+/** Download a message's photo or recording as a file. */
 export async function saveMedia(m) {
   const file = await repo.getMedia(m.id);
   if (!file) throw Object.assign(new Error('Missing'), { code: 'NO_MEDIA' });
