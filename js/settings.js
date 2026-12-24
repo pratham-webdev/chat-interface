@@ -1,6 +1,8 @@
 // Interface settings, kept in localStorage. Chat data lives in IndexedDB (see db.js).
 const KEY = 'practice-chat:settings';
 
+import { cleanBackground } from './util/backgrounds.js';
+
 export const TEXT_SIZES = ['small', 'default', 'large', 'largest'];
 
 export const DEFAULTS = Object.freeze({
@@ -8,19 +10,23 @@ export const DEFAULTS = Object.freeze({
   chatStyle: 'chat',      // 'chat' | 'workspace'
   textSize: 'default',    // 'small' | 'default' | 'large' | 'largest', on top of the browser's own font size
   addButtons: 'row',      // 'row' | 'short': emoji and photos on phones in Chat style, a quick row or shortcuts until you type
-  wallpaper: true,        // the line pattern behind messages in Chat style
+  pure: false,            // true black and white instead of soft greys
+  wallpaper: { preset: 'default', pattern: true }, // behind messages, unless a chat has its own (see util/backgrounds.js)
   // On phones and tablets the Enter key should add a line; the Send button sends.
   enterToSend: !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches),
   lastConversationId: null,
 });
 
-function sanitize(s) {
+/** Exported for the tests. */
+export function sanitize(s) {
   return {
     theme: ['system', 'light', 'dark'].includes(s.theme) ? s.theme : DEFAULTS.theme,
     chatStyle: s.chatStyle === 'workspace' ? 'workspace' : 'chat',
     textSize: TEXT_SIZES.includes(s.textSize) ? s.textSize : DEFAULTS.textSize,
     addButtons: s.addButtons === 'short' ? 'short' : 'row',
-    wallpaper: typeof s.wallpaper === 'boolean' ? s.wallpaper : DEFAULTS.wallpaper,
+    pure: s.pure === true,
+    // Older versions kept only whether the pattern was on.
+    wallpaper: typeof s.wallpaper === 'boolean' ? { preset: 'default', pattern: s.wallpaper } : cleanBackground(s.wallpaper) ?? DEFAULTS.wallpaper,
     enterToSend: typeof s.enterToSend === 'boolean' ? s.enterToSend : DEFAULTS.enterToSend,
     lastConversationId: typeof s.lastConversationId === 'string' ? s.lastConversationId : null,
   };
@@ -52,6 +58,7 @@ export function clearSettings() {
 }
 
 const THEME_COLORS = { light: '#f0f2f5', dark: '#1c262d' };
+const PURE_COLORS = { light: '#ffffff', dark: '#000000' };
 
 export function applySettings(s) {
   const root = document.documentElement;
@@ -61,9 +68,14 @@ export function applySettings(s) {
   if (s.textSize === 'default') delete root.dataset.text;
   else root.dataset.text = s.textSize;
   root.dataset.add = s.addButtons;
-  if (s.wallpaper) delete root.dataset.wall;
+  if (s.pure) root.dataset.pure = '';
+  else delete root.dataset.pure;
+  if (s.wallpaper.preset === 'default') delete root.dataset.wallbg;
+  else root.dataset.wallbg = s.wallpaper.preset;
+  if (s.wallpaper.pattern) delete root.dataset.wall;
   else root.dataset.wall = 'plain';
   // The phone's status bar follows the theme you picked, not only the system's.
   const metas = document.querySelectorAll('meta[name="theme-color"]');
-  metas.forEach((m, i) => { m.content = THEME_COLORS[s.theme] || THEME_COLORS[i ? 'dark' : 'light']; });
+  const colors = s.pure ? PURE_COLORS : THEME_COLORS;
+  metas.forEach((m, i) => { m.content = colors[s.theme] || colors[i ? 'dark' : 'light']; });
 }

@@ -125,8 +125,19 @@ export function initChat(app) {
     flash(refs.inner, node);
   }
 
+  /** A chat's own background; without one it follows the setting for all chats. */
+  function dress(conv) {
+    for (const el of [root, document.getElementById('thread')]) {
+      if (conv?.background) {
+        el.dataset.bg = conv.background.preset;
+        el.dataset.wall = conv.background.pattern ? 'on' : 'plain';
+      } else { delete el.dataset.bg; delete el.dataset.wall; }
+    }
+  }
+
   function render(s) {
     if (!s.activeId) {
+      dress(null);
       if (built !== 'empty' || prev.hasChats !== s.conversations.length > 0) {
         built = 'empty';
         refs?.ro?.disconnect();
@@ -138,6 +149,7 @@ export function initChat(app) {
     }
     const conv = s.conversations.find((c) => c.id === s.activeId);
     if (!conv) return;
+    dress(conv);
     const key = `${s.activeId}|${s.settings.chatStyle}`;
     const isNew = built !== key;
     if (isNew) { build(s); built = key; }

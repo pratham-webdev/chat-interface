@@ -3,6 +3,7 @@ import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
 import { openDialog, confirmDialog } from './dialogs.js';
 import { openPersonForm } from './dlg-people.js';
+import { backgroundPicker } from './backgrounds.js';
 import { ME } from '../repo.js';
 import { canInstall, install, onInstallChange } from './install.js';
 import { toast, toastError } from './toast.js';
@@ -40,7 +41,7 @@ export function openSettings(app) {
       h('button', { type: 'button', dataset: { v }, onclick: () => { actions.setSettings({ addButtons: v }); pressedGroup(addButtons, 'v', v); } }, label)));
   pressedGroup(addButtons, 'v', s0.settings.addButtons);
 
-  const wallpaper = h('input', { type: 'checkbox', checked: s0.settings.wallpaper, onchange: (e) => actions.setSettings({ wallpaper: e.target.checked }) });
+  const pure = h('input', { type: 'checkbox', checked: s0.settings.pure, onchange: (e) => actions.setSettings({ pure: e.target.checked }) });
 
   const enter = h('input', { type: 'checkbox', checked: s0.settings.enterToSend, onchange: (e) => actions.setSettings({ enterToSend: e.target.checked }) });
 
@@ -104,10 +105,13 @@ export function openSettings(app) {
     title: 'Settings',
     wide: true,
     body: [
-      h('div', { class: 'dlg-section' }, h('h3', null, 'Theme'), theme),
+      h('div', { class: 'dlg-section' }, h('h3', null, 'Theme'), theme,
+        h('label', { class: 'switch' }, h('span', null, 'True black and white', h('br'), h('span', { class: 'f-help' }, 'Pure black in dark mode, pure white in light. Easier on the battery with some phone screens.')), pure)),
       h('div', { class: 'dlg-section' }, h('h3', null, 'Text size'), textSize, h('p', { class: 'f-help' }, 'Added to the text size set in your browser.')),
-      h('div', { class: 'dlg-section' }, h('h3', null, 'Chat style'), styles,
-        h('label', { class: 'switch' }, h('span', null, 'Background pattern', h('br'), h('span', { class: 'f-help' }, 'Behind messages in Chat style.')), wallpaper)),
+      h('div', { class: 'dlg-section' }, h('h3', null, 'Chat style'), styles),
+      h('div', { class: 'dlg-section' }, h('h3', null, 'Background'),
+        h('p', { class: 'f-help' }, 'For every chat. To give one chat its own, open its details.'),
+        backgroundPicker({ value: s0.settings.wallpaper, onChange: (bg) => actions.setSettings({ wallpaper: bg }) })),
       h('div', { class: 'dlg-section' }, h('h3', null, 'Emoji and photo buttons'), h('div', null, addButtons),
         h('p', { class: 'f-help' }, 'In Chat style on a phone. The quick row sits above the keyboard with your recent emoji. Shortcuts sit in the empty message box until you type, then tuck behind a plus.')),
       h('div', { class: 'dlg-section' },

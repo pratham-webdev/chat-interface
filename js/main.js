@@ -160,6 +160,10 @@ function createActions(repo, store) {
       if (get().activeId === id) await actions.openConversation(null);
       if (loadSettings().lastConversationId === id) actions.setSettings({ lastConversationId: null });
     },
+    async setBackground(id, background) {
+      const conv = await repo.setBackground(id, background);
+      set((s) => { s.conversations = replaceConv(s.conversations, conv); });
+    },
     /** Show the archived chats in place of the chat list (Chat style). */
     showArchived(on) { set((s) => { s.archived = on; }); },
     async startSample() {

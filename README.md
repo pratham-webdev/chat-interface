@@ -68,7 +68,9 @@ The search box finds chats by name or member, and messages by what they say. Pic
 - **On a phone:** press and hold a message for its menu. Back closes whatever is open, then the chat.
 
 - **Whose turn:** a dot in the chat list marks chats where the other person wrote last. The ticks on your messages are only for looks; they turn coloured once someone has written back.
-- **Text size and background:** in Settings. Text also follows the font size set in your browser.
+- **Backgrounds:** choose a colour and pattern for every chat in Settings, or for one chat in its details. Bubbles and buttons follow it; in Workspace style only the buttons do.
+- **True black and white:** a switch under Theme in Settings, for light and dark mode.
+- **Text size:** in Settings. Text also follows the font size set in your browser.
 - **Install it:** in Chrome or Edge, use Install app in Settings, or "Add to Home screen" in the browser menu.
 
 ## Tests and manual checklist
@@ -108,6 +110,8 @@ Manual, before a release:
 - [ ] Archive the open chat from its menu and by swiping; Undo puts it back, pin included. Open it from Archived and send something: it returns to the list. Back goes from the chat to Archived, then to the list.
 - [ ] On a real phone: scrolling the list never swipes a chat, and the system Back gesture still works.
 - [ ] First screen: the sample conversation opens, and can be deleted.
+- [ ] Backgrounds: change the one for every chat, then give one chat its own, in both styles. Reload: no flash of another colour.
+- [ ] True black and white, in light and dark mode and both styles.
 - [ ] A 300-character unbroken word wraps.
 - [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
 - [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.

@@ -4,6 +4,7 @@ import { tx, req, STORES } from './db.js';
 import { PALETTE, defaultColor } from './util/avatar.js';
 import { matcher } from './util/find.js';
 import { plainText } from './util/format.js';
+import { cleanBackground } from './util/backgrounds.js';
 import { SAMPLE } from './util/sample.js';
 import { toBase64, fromBase64 } from './util/base64.js';
 
@@ -253,6 +254,19 @@ export function createRepo(db) {
     });
   }
 
+  /** background: { preset, pattern }, or null to follow the setting for all chats. */
+  function setBackground(id, background) {
+    return tx(db, ['conversations'], 'readwrite', async (t) => {
+      const s = t.objectStore('conversations');
+      const c = await mustGet(s, id);
+      const bg = cleanBackground(background);
+      if (bg) c.background = bg;
+      else delete c.background;
+      await req(s.put(c));
+      return c;
+    });
+  }
+
   /** Archived chats leave the main list and lose their pin. pinnedAt: puts the pin back when undoing that. */
   function setArchived(id, archived, { pinnedAt } = {}) {
     return tx(db, ['conversations'], 'readwrite', async (t) => {
@@ -488,7 +502,7 @@ export function createRepo(db) {
 
   return {
     ensureMe, listPeople, createPerson, updatePerson, softDeletePerson,
-    listConversations, openDirect, createGroup, updateGroup, deleteConversation, setPinned, setArchived, createSample, markOpened,
+    listConversations, openDirect, createGroup, updateGroup, deleteConversation, setPinned, setArchived, setBackground, createSample, markOpened,
     listMessages, searchMessages, sendMessage, sendMessages, getMedia, editMessage, changeSender, toggleReaction, deleteMessage, restoreMessage,
     exportAll, importAll, wipe,
   };
@@ -544,6 +558,8 @@ export function validateImport(data) {
     const lastOpenedAt = ts(c.lastOpenedAt, undefined, 'chat');
     if (lastOpenedAt !== undefined) rec.lastOpenedAt = lastOpenedAt;
     const pinnedAt = ts(c.pinnedAt, undefined, 'chat');
+    const background = cleanBackground(c.background);
+    if (background) rec.background = background;
     const archivedAt = ts(c.archivedAt, undefined, 'chat');
     if (archivedAt !== undefined) rec.archivedAt = archivedAt;
     else if (pinnedAt !== undefined) rec.pinnedAt = pinnedAt;

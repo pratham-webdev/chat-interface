@@ -1,0 +1,42 @@
+/* Backgrounds for chats, and the colours that go with them. The ids match js/util/backgrounds.js.
+   html[data-wallbg] is the choice for every chat; [data-bg] on a chat, thread or preview is its own. */
+[data-bg="default"], :root[data-wallbg="default"] :is(#chat, #thread):not([data-bg]) { --bg-wall: light-dark(#ece8e1, #0c1317); --bg-mine: light-dark(#d5f2e8, #14463d); --bg-accent: light-dark(#0f806b, #2fc4a5); }
+[data-bg="plain"], :root[data-wallbg="plain"] :is(#chat, #thread):not([data-bg]) { --bg-wall: light-dark(#f4f5f6, #0e1012); --bg-mine: light-dark(#d5f2e8, #14463d); --bg-accent: light-dark(#0f806b, #2fc4a5); }
+[data-bg="sage"], :root[data-wallbg="sage"] :is(#chat, #thread):not([data-bg]) { --bg-wall: light-dark(#e2ebdb, #10160e); --bg-mine: light-dark(#d8edc7, #2c4524); --bg-accent: light-dark(#47773c, #9ccf8a); }
+[data-bg="sky"], :root[data-wallbg="sky"] :is(#chat, #thread):not([data-bg]) { --bg-wall: light-dark(#dce8f2, #0c141b); --bg-mine: light-dark(#d2e8fc, #1b3f5f); --bg-accent: light-dark(#1d6bb0, #7fbcf5); }
+[data-bg="sand"], :root[data-wallbg="sand"] :is(#chat, #thread):not([data-bg]) { --bg-wall: light-dark(#f0e6d2, #17130c); --bg-mine: light-dark(#fae6c0, #4c3916); --bg-accent: light-dark(#86570f, #e8b866); }
+[data-bg="rose"], :root[data-wallbg="rose"] :is(#chat, #thread):not([data-bg]) { --bg-wall: light-dark(#f5e1e6, #1a1013); --bg-mine: light-dark(#fcdce5, #5a2438); --bg-accent: light-dark(#ae3860, #ff9dbb); }
+[data-bg="lilac"], :root[data-wallbg="lilac"] :is(#chat, #thread):not([data-bg]) { --bg-wall: light-dark(#e9e3f5, #130f1c); --bg-mine: light-dark(#e7ddfd, #3b2a66); --bg-accent: light-dark(#6b49c2, #bda6ff); }
+[data-bg="slate"], :root[data-wallbg="slate"] :is(#chat, #thread):not([data-bg]) { --bg-wall: light-dark(#dfe5e9, #0f1316); --bg-mine: light-dark(#d6e3eb, #2b3b46); --bg-accent: light-dark(#46606f, #a4bdcb); }
+
+/* Chat style: the background, my bubbles and the accent. */
+[data-style="chat"] [data-bg], [data-style="chat"][data-wallbg] :is(#chat, #thread) {
+  --wall: var(--bg-wall);
+  --mine: var(--bg-mine);
+  --theirs: light-dark(#ffffff, color-mix(in srgb, var(--bg-wall) 86%, #dfe6ea));
+  --doodle: color-mix(in srgb, var(--bg-accent) 15%, transparent);
+}
+/* Both styles: Send, links to threads, my reactions, players. */
+[data-bg], [data-wallbg] :is(#chat, #thread) {
+  --accent: var(--bg-accent);
+  --accent-ink: light-dark(#ffffff, #101614);
+  --accent-soft: color-mix(in srgb, var(--bg-accent) 18%, var(--panel));
+  --focus: var(--bg-accent);
+}
+/* Default and Plain keep each style's own accent. */
+[data-style="workspace"] [data-bg="default"], [data-style="workspace"] [data-bg="plain"], [data-style="workspace"][data-wallbg="plain"] :is(#chat, #thread):not([data-bg]) { --bg-accent: light-dark(#1f7a6c, #36b39d); }
+
+/* The line pattern can be off for one chat or for all. */
+[data-style="chat"][data-wall="plain"] #chat:not([data-bg])::before, [data-style="chat"] #chat[data-wall="plain"]::before { display: none; }
+
+/* Picker */
+.bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: 10px; }
+.bg-card { display: flex; flex-direction: column; gap: 5px; padding: 0 0 2px; border-radius: 12px; text-align: center; font-size: .8125rem; color: var(--ink-2); }
+.bg-pv { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 6px; height: 62px; padding: 0 10px; border-radius: 11px; overflow: hidden; background: var(--bg-wall); box-shadow: inset 0 0 0 1px var(--line); }
+.bg-pv i { width: 58%; height: 15px; border-radius: 6px; background: light-dark(#fff, color-mix(in srgb, var(--bg-wall) 82%, #dfe6ea)); box-shadow: 0 1px 1px rgb(0 0 0 / .1); }
+.bg-pv i + i { align-self: flex-end; background: var(--bg-mine); }
+.bg-pv b { position: absolute; right: 6px; bottom: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--bg-accent); }
+.bg-card[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+.bg-card[aria-pressed="true"] .bg-pv { outline: 2.5px solid var(--bg-accent); outline-offset: 2px; }
+.bg-card.same .bg-pv { background: var(--panel-2); align-items: center; color: var(--ink-3); }
+.bg-card.same[aria-pressed="true"] .bg-pv { outline-color: var(--accent); }
