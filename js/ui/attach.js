@@ -31,7 +31,7 @@ export function createTray(draftId, onChange) {
       { label: 'Choose photos', icon: 'photo', onSelect: () => library.click() },
       { label: 'Take a photo', icon: 'camera', onSelect: () => camera.click() },
     ], { title: 'Add photos' });
-  } }, icon('photo', 22));
+  } }, icon('photo', 22), h('span', { class: 'btn-l' }, 'Photos'));
 
   /** Tells whichever message box is showing these now, which may be a newer one than ours. */
   function set(items, focus) {

@@ -163,7 +163,7 @@ export function createEmojiPicker({ onPick, onClose }) {
   let outside = null;
   function listenOutside(on) {
     if (on && !outside) {
-      outside = (e) => { if (!el.contains(e.target) && !e.target.closest?.('.emo-btn')) api.close(); };
+      outside = (e) => { if (!el.contains(e.target) && !e.target.closest?.('.emo-btn, .plus-btn')) api.close(); };
       document.addEventListener('pointerdown', outside, true);
     } else if (!on && outside) {
       document.removeEventListener('pointerdown', outside, true);

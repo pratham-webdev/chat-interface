@@ -141,7 +141,7 @@ export function renderMessages(container, { messages, all = messages, people, co
       h('b', null, 'No messages yet'),
       h('span', null, conv.type === 'group'
         ? 'Start the conversation. Tap a face above the message box to write as someone in the group.'
-        : 'Say hello. Tap your picture next to the message box when you want to write their reply.')));
+        : 'Say hello. Tap your picture in the message box when you want to write their reply.')));
     return;
   }
   const group = conv.type === 'group';

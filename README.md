@@ -56,11 +56,12 @@ The search box finds chats by name or member, and messages by what they say. Pic
 
 ## Handy to know
 
-- **Writing as someone else:** in a direct chat, tap the picture beside the message box to swap. In a group, tap a face above the box. You go back to yourself after each message; press **Stay** to keep writing as that person.
+- **Writing as someone else:** in a direct chat, tap the picture in the message box to swap. In a group, tap a face above the box. You go back to yourself after each message; press **Stay** to keep writing as that person.
 - **Drafts:** half-written messages are saved for each chat, on this device, and marked in the chat list.
 - **Replies:** choose Reply in a message's menu, or swipe the message right on a phone. Tap a quote to go to the original.
 - **Threads (Workspace style):** choose Reply in thread, or press T on a message. Replies stay out of the main chat, under a "3 replies" link. In Chat style they show in the chat as replies that quote the first message.
 - **Reactions:** the row of emoji at the top of a message's menu. You react as whoever you're writing as; tap a reaction to add or take back yours. Chat style keeps one reaction per person, Workspace style allows several.
+- **Emoji and photos (Chat style):** tap the plus in the message box. In Workspace style both are in the bar under the box.
 - **Photos:** use the photo button, paste, or drop them on the chat. Tap a photo to see it full screen or save it. They're made smaller to save space, and details such as where they were taken are removed. They stay on your device and are part of your backups, which makes those files bigger.
 - **Voice messages:** press the microphone, talk, then Send. Discard with the bin or Esc. Leaving the chat discards the recording. Switch who you're writing as first (or while recording) to speak as someone else. Recordings stay on your device and are part of your backups.
 - **Pins:** press and hold (or right-click) a chat to pin it to the top.
@@ -86,6 +87,8 @@ Manual, before a release:
 - [ ] The browser's own font size setting changes the app's text too.
 - [ ] At 375px: list and chat panes, Back button, tab bar; round New button; pressing and holding a message opens its menu.
 - [ ] On a phone: the keyboard stays up after tapping Send, and the newest message stays visible when the keyboard opens.
+- [ ] Chat style: the plus in the message box shows Emoji and Photos; the plus, Esc or Back closes them.
+- [ ] A long message grows the box to about nine lines, less when the keyboard is up, then scrolls.
 - [ ] Emoji: the button opens the picker (search, categories, recents); `:name` in the message box suggests emoji.
 - [ ] Installed on Android: own icon and window, and your chats are there.
 - [ ] Scrolled up in a long chat, the round arrow button returns to the newest message.
