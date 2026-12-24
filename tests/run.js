@@ -4,6 +4,9 @@ import { createRepo, ME } from '../js/repo.js';
 import { preparePhoto } from '../js/util/photo.js';
 import { shape } from '../js/util/record.js';
 import { duration } from '../js/util/time.js';
+import { BACKGROUNDS } from '../js/util/backgrounds.js';
+import { PALETTE } from '../js/util/avatar.js';
+import { sanitize } from '../js/settings.js';
 import { SAMPLE } from '../js/util/sample.js';
 import { toast } from '../js/ui/toast.js';
 import { createStore } from '../js/store.js';
@@ -637,6 +640,75 @@ test('one notice at a time; Undo comes back after another notice', () => {
   offer.run();
   eq(shown(), '');
   eq(undone, 1);
+});
+
+test('a chat’s own background is checked and kept in backups', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  eq(JSON.stringify((await r.setBackground(c.id, { preset: 'sage', pattern: false, x: 1 })).background), '{"preset":"sage","pattern":false}');
+  const backup = JSON.parse(JSON.stringify(await r.exportAll()));
+  await r.importAll(backup);
+  eq((await r.listConversations())[0].background.preset, 'sage');
+  backup.conversations[0].background = { preset: 'nope' };
+  await r.importAll(backup);
+  assert(!('background' in (await r.listConversations())[0]), 'unknown ones are dropped');
+  assert(!('background' in (await r.setBackground(c.id, null))), 'removed');
+});
+
+test('settings from before backgrounds carry over', () => {
+  const wall = (w) => JSON.stringify(sanitize({ wallpaper: w }).wallpaper);
+  eq(wall(true), '{"preset":"default","pattern":true}');
+  eq(wall(false), '{"preset":"default","pattern":false}');
+  eq(wall({ preset: 'sky', pattern: false }), '{"preset":"sky","pattern":false}');
+  eq(wall({ preset: 'x' }), wall(undefined));
+});
+
+test('text is readable on every background, in both styles, light, dark and pure', async () => {
+  // In a frame, so the app's styles and these tests don't affect each other.
+  const frame = Object.assign(document.createElement('iframe'), { style: 'position:absolute;left:-9999px;width:800px;height:600px' });
+  document.body.append(frame);
+  const doc = frame.contentDocument;
+  await Promise.all(['theme', 'base', 'layout', 'style-chat', 'style-workspace', 'backgrounds'].map((f) => new Promise((ok, no) => {
+    const l = Object.assign(doc.createElement('link'), { rel: 'stylesheet', href: new URL(`./css/${f}.css`, location.href).href, onload: ok, onerror: no });
+    doc.head.append(l);
+  })));
+  const chat = Object.assign(doc.createElement('div'), { id: 'chat' });
+  const probe = doc.createElement('i');
+  doc.body.append(chat);
+  chat.append(probe);
+  const px = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const color = (css) => {
+    probe.style.color = '';
+    probe.style.color = css;
+    px.clearRect(0, 0, 1, 1);
+    px.fillStyle = frame.contentWindow.getComputedStyle(probe).color;
+    px.fillRect(0, 0, 1, 1);
+    return [...px.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const lum = (c) => c.map((v) => v / 255).map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [.2126, .7152, .0722][i], 0);
+  const ratio = (a, b) => { const [x, y] = [lum(color(a)), lum(color(b))].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+  const low = [];
+  const root = doc.documentElement;
+  for (const style of ['chat', 'workspace']) for (const theme of ['light', 'dark']) for (const pure of [false, true]) for (const { id } of BACKGROUNDS) {
+    root.dataset.style = style;
+    root.dataset.theme = theme;
+    if (pure) root.dataset.pure = ''; else delete root.dataset.pure;
+    chat.dataset.bg = id;
+    const pairs = style === 'chat'
+      ? [['--ink', '--mine'], ['--ink-2', '--mine'], ['--ink-3', '--theirs'], ['--link', '--theirs'], ['--accent-ink', '--accent'], ['--ink', '--accent-soft']]
+      : [['--accent-ink', '--accent'], ['--accent', '--panel'], ['--link', '--panel-2'], ['--ink', '--accent-soft'], ['--ink-3', '--panel-2']];
+    const check = (name, a, b) => { const n = ratio(a, b); if (n < 4.5) low.push(`${style} ${theme}${pure ? ' pure' : ''} ${id}: ${name} ${n.toFixed(2)}`); };
+    for (const [a, b] of pairs) check(`${a} on ${b}`, `var(${a})`, `var(${b})`);
+    if (style === 'chat') check('link in my bubble', 'light-dark(#0a5a9c, #8fcaff)', 'var(--mine)');
+    if (style === 'chat') for (const c of PALETTE) {
+      probe.dataset.c = c;
+      check(`name ${c}`, 'var(--c)', 'var(--theirs)');
+      check(`quoted name ${c}`, 'color-mix(in srgb, var(--c) 62%, var(--ink))', 'color-mix(in srgb, var(--ink) 6%, var(--mine))');
+    }
+  }
+  frame.remove();
+  assert(!low.length, `${low.length} too faint:\n${low.join('\n')}`);
 });
 
 test('direct chat with a deleted person is read-only', async () => {

@@ -238,6 +238,13 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - **First screen:** offers a sample conversation (`js/util/sample.js`), created only when asked for and deletable like any chat. Empty screens have small drawings (`js/ui/art.js`).
 - **Notices:** one at a time. An error or Undo offer that gets covered returns with its full time.
 
+**2026-12-24, backgrounds and themes.**
+
+- **Backgrounds:** Default, Plain and six soft colours, each with the line pattern on or off (`js/util/backgrounds.js`, colours in `css/backgrounds.css`). The setting `wallpaper` is now `{ preset, pattern }`; the old true/false still loads. A conversation may have its own `background`, chosen in its details; without one it follows the setting.
+- **Colours follow:** in Chat style a background also sets my bubbles, the accent and, in dark mode, the other bubbles. In Workspace style it sets only the accent. The chat list, menus and dialogs keep the app's own colours.
+- **True black and white:** the setting `pure`, on top of System, Light or Dark. A coloured background still shows inside its chat. In light mode Workspace keeps its teal sidebar.
+- **Contrast:** a test checks text on every combination of style, theme and background for at least 4.5:1. It led to stronger times and links on my own bubbles and a slightly darker green.
+
 ## Left to the builder
 
 - Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.

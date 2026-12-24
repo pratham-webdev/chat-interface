@@ -3,6 +3,7 @@ import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
 import { openDialog, confirmDialog, swatches, field } from './dialogs.js';
 import { openPersonForm } from './dlg-people.js';
+import { openBackground } from './backgrounds.js';
 import { ME, LIMITS } from '../repo.js';
 import { convDisplay, personOf } from './model.js';
 import { fullTime } from '../util/time.js';
@@ -26,6 +27,7 @@ export function openChatDetails(app, convId) {
   if (!conv) return Promise.resolve(null);
   return conv.type === 'group' ? groupDialog(app, conv) : directDialog(app, conv);
 }
+const bgButton = (app, conv) => h('button', { class: 'btn', type: 'button', onclick: () => openBackground(app, conv.id) }, icon('palette', 17), 'Background');
 const store = (app) => app.store.getState();
 
 function stats(app, conv) {
@@ -48,6 +50,7 @@ function directDialog(app, conv) {
           d.other.about ? h('p', { class: 'dlg-msg' }, d.other.about) : null,
           stats(app, conv)),
         d.deleted ? null : h('button', { class: 'btn', type: 'button', onclick: async () => { api.close(); await openPersonForm(app, personOf(store(app).people, d.other.id)); } }, icon('pen', 17), `Edit ${d.name}`),
+        bgButton(app, conv),
         h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (await confirmDelete(app, conv, d.name)) api.close(); } }, icon('trash', 17), 'Delete chat'),
       ];
     },
@@ -114,6 +117,7 @@ function groupDialog(app, conv) {
           } }, '+ New person')),
         h('div', { class: 'dlg-section' },
           stats(app, conv),
+          bgButton(app, conv),
           h('button', { class: 'btn danger', type: 'button', onclick: async () => { if (await confirmDelete(app, conv, conv.name)) api.close(); } }, icon('trash', 17), 'Delete group')),
       ];
     },

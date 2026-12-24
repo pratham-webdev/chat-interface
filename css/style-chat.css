@@ -1,6 +1,6 @@
 /* A · Chat style: personal-messenger feel. Everything is scoped to html[data-style="chat"]. */
 :root[data-style="chat"] {
-  --accent: light-dark(#128c76, #2fc4a5);
+  --accent: light-dark(#0f806b, #2fc4a5);
   --accent-ink: light-dark(#ffffff, #06231d);
   --accent-soft: light-dark(#dcf3ec, #123a33);
   --mine: light-dark(#d5f2e8, #14463d);
@@ -53,7 +53,8 @@
   position: relative; background: var(--theirs); padding: 6px 9px 7px; border-radius: 9px;
   box-shadow: 0 1px .5px rgb(0 0 0 / .13); min-width: 64px;
 }
-[data-style="chat"] .bm.me .b { background: var(--mine); }
+/* Times and links are a little stronger on a tinted bubble. */
+[data-style="chat"] .bm.me .b { background: var(--mine); --ink-3: var(--ink-2); --link: light-dark(#0a5a9c, #8fcaff); }
 [data-style="chat"] .bm.first:not(.me) .b { border-top-left-radius: 0; }
 [data-style="chat"] .bm.first.me .b { border-top-right-radius: 0; }
 [data-style="chat"] .bm.first .b::before { content: ""; position: absolute; top: 0; width: 9px; height: 12px; background: inherit; }
@@ -146,9 +147,6 @@
 [data-style="chat"] .msg.arrive { animation: arrive .18s ease-out; transform-origin: 0 100%; }
 [data-style="chat"] .msg.arrive.me { transform-origin: 100% 100%; }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px) scale(.97); } }
-
-/* Plain background instead of the pattern */
-[data-style="chat"][data-wall="plain"] #chat::before { display: none; }
 
 /* Narrow phones: leave the message box as much width as possible */
 @media (max-width: 379.98px) {

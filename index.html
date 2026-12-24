@@ -18,7 +18,10 @@
     var r = document.documentElement;
     if (s.theme === 'light' || s.theme === 'dark') r.dataset.theme = s.theme;
     if (['small', 'large', 'largest'].indexOf(s.textSize) >= 0) r.dataset.text = s.textSize;
-    if (s.wallpaper === false) r.dataset.wall = 'plain';
+    var w = s.wallpaper; // true or false in older versions
+    if (w === false || (w && w.pattern === false)) r.dataset.wall = 'plain';
+    if (w && /^[a-z]+$/.test(w.preset) && w.preset !== 'default') r.dataset.wallbg = w.preset;
+    if (s.pure === true) r.dataset.pure = '';
     r.dataset.add = s.addButtons === 'short' ? 'short' : 'row';
     r.dataset.style = s.chatStyle === 'workspace' ? 'workspace' : 'chat';
   } catch (e) {}
@@ -28,6 +31,7 @@
 <link rel="stylesheet" href="./css/layout.css">
 <link rel="stylesheet" href="./css/style-chat.css">
 <link rel="stylesheet" href="./css/style-workspace.css">
+<link rel="stylesheet" href="./css/backgrounds.css">
 </head>
 <body>
   <div id="app" data-view="list">
