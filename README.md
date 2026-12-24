@@ -71,6 +71,7 @@ The search box finds chats by name or member, and messages by what they say. Pic
 - **Search in a chat:** the search button on top, or Ctrl/⌘+Shift+F. Enter steps to older matches, Shift+Enter to newer.
 - **Jump to a date:** tap any date in a chat, or use the chat's menu.
 - **Your place is kept:** a chat you left scrolled up opens there again. The round arrow goes to the newest message.
+- **Profile pages:** tap the name at the top of a chat, or someone in People, for their details, shared photos, links and voice messages, and everything you can do with the chat.
 - **Backgrounds:** choose a colour and pattern for every chat in Settings, or for one chat in its details. Bubbles and buttons follow it; in Workspace style only the buttons do.
 - **True black and white:** a switch under Theme in Settings, for light and dark mode.
 - **Text size:** in Settings. Text also follows the font size set in your browser.
@@ -118,6 +119,7 @@ Manual, before a release:
 - [ ] Scroll up a long chat: the date floats on top and fades. Leave and come back, also after a reload: same place.
 - [ ] Jump to a date with the mouse, by touch and with only the keyboard.
 - [ ] Search in a chat, in both styles, with a match inside a thread at phone size.
+- [ ] Profile pages: a person, a group, a member and back, a deleted person, someone without a chat. At desktop and phone size, closing with Back and Esc.
 - [ ] A 300-character unbroken word wraps.
 - [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
 - [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.

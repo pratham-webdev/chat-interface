@@ -403,7 +403,7 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 @media (max-width: 379.98px) { .fb-i { display: none; } .findbar { padding-left: 8px; } }
 
 .cal-top { display: flex; align-items: center; justify-content: space-between; }
-.cal-m { font-size: 1rem !important; color: var(--ink) !important; }
+.cal-m { text-align: center; font-size: 1rem !important; color: var(--ink) !important; }
 .cal-next svg { rotate: 180deg; }
 .cal { display: flex; flex-direction: column; gap: 2px; }
 .cal-w { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
@@ -412,3 +412,48 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 .cal-d:hover { background: var(--accent); color: var(--accent-ink); }
 .cal-d[aria-disabled] { background: none; color: var(--ink-3); font-weight: 400; cursor: default; }
 .cal-d.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+/* ---------- The page about a person or group ---------- */
+#info { display: none; }
+#info:not([hidden]) { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--panel); }
+#info .th-t { flex: 1; min-width: 0; }
+.inf-b { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 8px 0 max(16px, env(safe-area-inset-bottom)); }
+.inf-top { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 16px 20px 18px; }
+.inf-av { --size: 112px; margin-bottom: 8px; }
+.inf-n { font: 700 1.375rem/1.2 var(--font-display); overflow-wrap: anywhere; }
+.inf-about { color: var(--ink-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.inf-meta { font-size: .8125rem; color: var(--ink-3); }
+.inf-as { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.4rem, 1fr)); gap: 8px; padding: 0 16px 18px; }
+.inf-a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 62px; padding: 8px 4px; border-radius: 12px; background: var(--panel-2); color: var(--ink-2); font-size: .8125rem; font-weight: 550; overflow-wrap: anywhere; }
+.inf-a svg { color: var(--accent); }
+.inf-a:hover { background: var(--panel-3); }
+.inf-s { border-top: 1px solid var(--line); padding: 14px 16px; }
+.inf-s h3 { font-size: .8125rem; font-weight: 650; color: var(--ink-2); margin-bottom: 8px; }
+.inf-s .link { padding: 8px 0 0; min-height: 36px; }
+.inf-s .btn { width: 100%; }
+.inf-phs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.inf-ph { display: block; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--panel-3); }
+.inf-ph .ph-t { display: block; width: 100%; height: 100%; margin: 0; border-radius: 0; float: none; }
+.inf-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.inf-r { display: flex; align-items: center; gap: 12px; width: calc(100% + 16px); min-height: 48px; margin: 0 -8px; padding: 5px 8px; border-radius: 10px; text-align: left; }
+button.inf-r:hover, div.inf-r:has(a):hover { background: var(--panel-2); }
+.inf-m { flex: 1; min-width: 0; display: block; color: var(--ink); text-decoration: none; }
+.inf-m > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inf-m > b { font-weight: 600; }
+.inf-m > b > .muted { font-weight: 400; }
+.inf-m > span { font-size: .8125rem; color: var(--ink-3); }
+.inf-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+@media (min-width: 1100px) {
+  #app[data-info] { grid-template-columns: var(--rail-w) var(--side-w) minmax(0, 1fr) clamp(320px, 28vw, 400px); grid-template-areas: "rail side chat info"; }
+  #info { grid-area: info; }
+  [data-style="chat"] #info { border-left: 1px solid var(--line); }
+}
+@media (max-width: 1099.98px) {
+  #info { grid-area: chat; }
+  #app[data-info] #chat { visibility: hidden; }
+}
+@media (max-width: 719.98px) {
+  #info { grid-area: 1 / 1 / -1 / -1; }
+  #app[data-info] :is(#sidebar, #chat, #tabbar) { display: none; }
+}
+#info .ch:not(:has([data-fk="inf-back"])) { padding-left: 16px; }

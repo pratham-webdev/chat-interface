@@ -6,7 +6,7 @@ import { ME } from '../repo.js';
 import { activeMembers, convDisplay, firstName, isReadOnly, personOf } from './model.js';
 import { getDraft, threadDraftId } from '../drafts.js';
 import { toastError } from './toast.js';
-import { openChatDetails } from './dlg-group.js';
+import { openGroupEditor } from './dlg-group.js';
 import { createEmojiPicker, pushRecent, quickEmoji } from './emoji.js';
 import { quoteText } from './messages.js';
 import { photoThumb } from './media.js';
@@ -311,7 +311,7 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
       const scroll = strip.querySelector('.faces')?.scrollLeft || 0;
       const faces = h('div', { class: 'faces' }, members.map((p) => face(p, s)),
         // Everyone else in this group was deleted: offer a way forward.
-        members.length < 2 ? h('button', { class: 'face', type: 'button', onclick: () => openChatDetails(app, conv.id) }, icon('plus', 16), h('span', { class: 'face-n' }, 'Add people')) : null);
+        members.length < 2 ? h('button', { class: 'face', type: 'button', onclick: () => openGroupEditor(app, conv) }, icon('plus', 16), h('span', { class: 'face-n' }, 'Add people')) : null);
       mount(strip, faces, other ? lockButton(sender, s) : null);
       faces.scrollLeft = scroll;
       const on = faces.querySelector('.on');

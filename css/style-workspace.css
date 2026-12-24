@@ -204,3 +204,6 @@
   #app[data-finding][data-thread] #chat .findbar { visibility: visible; }
   #app[data-finding] #thread .msgs { margin-top: var(--find-h, 52px); }
 }
+
+[data-style="workspace"] #info { margin: 6px 6px 6px 0; border-radius: 10px; }
+@media (max-width: 719.98px) { [data-style="workspace"] #info { margin: 0; border-radius: 0; } }

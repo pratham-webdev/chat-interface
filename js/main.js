@@ -10,6 +10,8 @@ import { activeMembers } from './ui/model.js';
 import { initRail } from './ui/rail.js';
 import { initSidebar } from './ui/sidebar.js';
 import { initChat } from './ui/chat.js';
+import { placeToasts } from './ui/toast.js';
+import { initInfo } from './ui/info.js';
 import { initThread } from './ui/thread.js';
 import { trackViewport } from './ui/viewport.js';
 import { dropUndo } from './ui/undo.js';
@@ -81,7 +83,7 @@ function createActions(repo, store) {
     async openConversation(id, { jump = null } = {}) {
       const seq = ++openSeq;
       if (!id) {
-        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; s.threadId = null; });
+        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; s.threadId = null; s.info = null; });
         return;
       }
       const conv = await repo.markOpened(id);
@@ -100,6 +102,7 @@ function createActions(repo, store) {
         s.jump = jump;
         s.replyTo = null;
         s.threadId = jump ? threadOf(messages, jump.id) : null;
+        s.info = null;
       });
       actions.setSettings({ lastConversationId: id });
     },
@@ -144,12 +147,17 @@ function createActions(repo, store) {
       set((s) => {
         s.jump = { id, query, top, quiet };
         s.threadId = threadOf(s.messages, id) ?? (quiet ? null : s.threadId);
+        if (s.threadId && s.settings.chatStyle === 'workspace') s.info = null; // they share a place
       });
     },
+    /** The page about a chat ({ convId }) or a person ({ personId }). from: the page to go back to. */
+    openInfo(info) { set((s) => { s.info = info; s.threadId = null; }); },
+    /** One step back, or with all, close it. */
+    closeInfo({ all = false } = {}) { if (get().info) set((s) => { s.info = (!all && s.info.from) || null; }); },
     clearJump() { if (get().jump) set((s) => { s.jump = null; }); },
     /** Open the thread a message starts or belongs to (Workspace style). Null closes it. */
     openThread(id) {
-      set((s) => { s.threadId = id && (threadOf(s.messages, id) ?? id); });
+      set((s) => { s.threadId = id && (threadOf(s.messages, id) ?? id); if (id) s.info = null; });
     },
     /** React as whoever you're writing as. Chat style keeps one reaction each; Workspace style allows several. */
     async react(id, emoji) {
@@ -308,7 +316,7 @@ function createActions(repo, store) {
       set((s) => {
         s.people = new Map(people.map((p) => [p.id, p]));
         s.conversations = conversations;
-        s.archived = false; s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; s.threadId = null;
+        s.archived = false; s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; s.threadId = null; s.info = null;
       });
       clearPlaces(); // after the open chat has closed, which notes its place
       actions.setSettings({ lastConversationId: null });
@@ -391,7 +399,7 @@ async function boot() {
 
     const store = createStore({
       people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME, senderLocked: false, drafts: allDrafts(),
-      filter: 'all', archived: false, query: '', found: null, jump: null, replyTo: null, threadId: null, view: 'list', settings,
+      filter: 'all', archived: false, query: '', found: null, jump: null, replyTo: null, threadId: null, info: null, view: 'list', settings,
     });
     const actions = createActions(repo, store);
     const app = { repo, store, actions };
@@ -404,10 +412,13 @@ async function boot() {
     store.subscribe((s) => { appEl.dataset.view = s.view; });
     initRail(app);
     initSidebar(app);
+    initInfo(app); // before the chat, so a message can take the focus as this closes
     initChat(app);
     trackChatView(store, actions);
     initThread(app); // after trackChatView, so Back closes the thread before the chat
     initSwitcher(app);
+    let place = '';
+    store.subscribe((s) => { if (place !== (place = `${s.view} ${!!s.threadId}`)) placeToasts(); });
 
     const last = settings.lastConversationId;
     if (last && matchMedia(WIDE).matches && store.getState().conversations.some((c) => c.id === last)) {

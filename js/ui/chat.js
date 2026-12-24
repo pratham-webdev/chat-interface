@@ -16,7 +16,6 @@ import { createComposer } from './composer.js';
 import { acceptDrops } from './attach.js';
 import { attachMessageActions } from './message-actions.js';
 import { openNewChat, openNewGroup } from './dlg-new.js';
-import { openChatDetails } from './dlg-group.js';
 
 const NEAR_BOTTOM = 120;
 const SHOW_JUMP = 320; // px above the newest message before the jump button appears
@@ -50,7 +49,7 @@ export function initChat(app) {
     const sub = conv.type === 'group'
       ? memberNames(conv, s.people).join(', ')
       : d.deleted ? 'This person was deleted' : (d.other.about || 'Direct chat');
-    const details = () => openChatDetails(app, conv.id);
+    const details = () => actions.openInfo({ convId: conv.id });
     return [
       h('button', { class: 'icon-btn back', type: 'button', 'aria-label': 'Back to chats', dataset: { fk: 'ch-back' }, onclick: () => {
         actions.back();
@@ -229,6 +228,7 @@ export function initChat(app) {
     prev = { view: s.view, jump: s.jump, conv, people: s.people, messages: s.messages, memberIds: conv.memberIds };
   }
 
+  app.findInChat = () => refs?.find.open();
   addEventListener('pagehide', keepPlace);
   document.addEventListener('visibilitychange', () => { if (document.hidden) keepPlace(); });
   addEventListener('keydown', (e) => {

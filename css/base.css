@@ -128,8 +128,9 @@ dialog.dlg::backdrop { background: rgb(8 12 16 / .5); }
 .plist { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
 .prow { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; }
 .prow:hover { background: var(--panel-2); }
-.prow-m { flex: 1; }
-.prow-n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow-m { flex: 1; min-width: 0; }
+.prow-o { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 8px; }
+.prow-n { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prow-a { display: block; font-size: .8125rem; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prow-x { display: flex; gap: 2px; }
 .prow-x .icon-btn { width: 36px; height: 36px; }
