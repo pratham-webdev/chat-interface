@@ -169,8 +169,12 @@ dialog.dlg::backdrop { background: rgb(8 12 16 / .5); }
 .pop-sep { height: 1px; background: var(--line); margin: 4px 6px; }
 
 /* ---------- Toasts ---------- */
-.toasts { position: fixed; z-index: 60; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
+.toasts { position: fixed; z-index: 60; left: 50%; bottom: calc(100dvh - var(--vvh, 100dvh) + var(--lift, 0px) + max(12px, env(safe-area-inset-bottom))); transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
 .toast { background: var(--ink); color: var(--panel); padding: 10px 16px; border-radius: 12px; box-shadow: var(--shadow); font-size: 14px; overflow-wrap: anywhere; }
+.toast.has-act { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 16px; pointer-events: auto; }
+.toast-act { min-height: 44px; padding: 0 14px; border-radius: 9px; font-weight: 700; color: light-dark(#5fe0c4, #0b6b59); }
+.toast-act:hover { background: color-mix(in srgb, var(--panel) 14%, transparent); }
+.toast-act:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 .toast.err { background: var(--danger); color: #fff; }
 
 /* ---------- Full-page overlay (locked tab, stale, storage unavailable) ---------- */

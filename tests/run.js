@@ -3,6 +3,9 @@ import { openDB, deleteDB } from '../js/db.js';
 import { createRepo, ME } from '../js/repo.js';
 import { createStore } from '../js/store.js';
 import { emojiCount } from '../js/util/emoji-only.js';
+import { snippet } from '../js/util/find.js';
+import { parseInline, parseBlocks, plainText } from '../js/util/format.js';
+import { richText } from '../js/ui/richtext.js';
 
 const DB = 'practice-chat-test';
 const results = document.getElementById('results');
@@ -119,6 +122,7 @@ test('send updates lastMessage and order', async () => {
   const A = await r.openDirect(a.id);
   const B = await r.openDirect(b.id);
   await r.sendMessage(B.id, ME, 'to B');
+  await new Promise((ok) => setTimeout(ok, 3)); // different chats can share a millisecond, which would be a tie
   await r.sendMessage(A.id, a.id, 'from A');
   const list = await r.listConversations();
   eq(list[0].id, A.id, 'A is newest');
@@ -179,6 +183,24 @@ test('deleting latest message recomputes lastMessage', async () => {
   assert(!conversation.lastMessage, 'cleared when no messages remain');
 });
 
+test('restoring a deleted message puts it back exactly', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  for (const t of ['one', 'two', 'three']) await r.sendMessage(c.id, ME, t);
+  const before = JSON.stringify(await r.listMessages(c.id));
+  const [, two, three] = await r.listMessages(c.id);
+  const d2 = await r.deleteMessage(two.id);
+  const d3 = await r.deleteMessage(three.id);
+  eq(d3.conversation.lastMessage.text, 'one');
+  const { conversation } = await r.restoreMessage(d3.message);
+  eq(conversation.lastMessage.text, 'three', 'preview restored');
+  await r.restoreMessage(d2.message);
+  eq(JSON.stringify(await r.listMessages(c.id)), before, 'same messages, same order');
+  await r.deleteConversation(c.id);
+  await rejects(r.restoreMessage(d2.message), 'NOT_FOUND');
+});
+
 test('soft-deleted person cannot send; old messages stay', async () => {
   const r = await fresh();
   const [a, b, x] = await people(r, 'A', 'B', 'X');
@@ -190,6 +212,76 @@ test('soft-deleted person cannot send; old messages stay', async () => {
   eq(msgs.length, 1);
   eq(msgs[0].senderId, a.id);
   assert((await r.listPeople()).find((p) => p.id === a.id).deletedAt, 'marked deleted');
+});
+
+test('search finds message text in every chat, newest first', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c1 = await r.openDirect(a.id);
+  const c2 = await r.openDirect(b.id);
+  await r.sendMessage(c1.id, ME, 'Lunch at noon?');
+  await new Promise((ok) => setTimeout(ok, 3));
+  await r.sendMessage(c2.id, b.id, 'no LUNCH\n  today (100%)');
+  const texts = async (q) => (await r.searchMessages(q)).map((m) => m.conversationId).join();
+  eq(await texts('lunch'), `${c2.id},${c1.id}`, 'both, newest first');
+  eq(await texts('lunch today'), c2.id, 'spaces match a line break');
+  eq(await texts('(100%)'), c2.id, 'symbols are literal');
+  eq(await texts('.*'), '', 'not a pattern');
+  eq(await texts('  '), '', 'blank');
+});
+
+test('search snippets keep the match and the original letters', () => {
+  const s = snippet('İstanbul is far away, but one day we should all go to the Grand Bazaar together', 'grand bazaar');
+  eq(s.match, 'Grand Bazaar');
+  assert(s.before.startsWith('…') && s.before.endsWith('to the '), s.before);
+  eq(s.after, ' together');
+  eq(snippet('nothing here', 'x'), null);
+});
+
+/* ---------------- Formatting ---------------- */
+
+const html = (text) => { const d = document.createElement('div'); d.append(...richText(text).flat(Infinity)); return d.innerHTML; };
+
+test('bold, italic, strikethrough and code', () => {
+  eq(html('*a* _b_ ~c~ `d*e*`'), '<strong>a</strong> <em>b</em> <s>c</s> <code>d*e*</code>');
+  eq(html('**both** *_nested_*!'), '<strong>both</strong> <strong><em>nested</em></strong>!');
+});
+
+test('ordinary punctuation is left alone', () => {
+  for (const s of ['2 * 3 * 4', 'snake_case_name', '*footnote', 'x * a*', '~5 or ~6', '**', '__init__', '`', '```', '5*3*2', '-5 degrees', '*one\ntwo*']) eq(html(s), s, s);
+});
+
+test('links open safely and leave the sentence its punctuation', () => {
+  const link = (s) => parseInline(s).filter((t) => t.type === 'link').map((t) => `${t.text}>${t.href}`).join('|');
+  eq(link('see https://a.example/x_y_z, ok'), 'https://a.example/x_y_z>https://a.example/x_y_z');
+  eq(link('(www.example.com)'), 'www.example.com>https://www.example.com/');
+  eq(link('https://e.example/a_(b).'), 'https://e.example/a_(b)>https://e.example/a_(b)');
+  eq(link('mail me@example.com.'), 'me@example.com>mailto:me@example.com');
+  eq(link('javascript:alert(1) https:// www. a@b'), '');
+  eq(html('*www.example.com*'), '<strong><a href="https://www.example.com/" target="_blank" rel="noopener noreferrer" tabindex="-1">www.example.com</a></strong>');
+  eq(html('<b>hi</b> <img src=x onerror=alert(1)>'), '&lt;b&gt;hi&lt;/b&gt; &lt;img src=x onerror=alert(1)&gt;');
+});
+
+test('lists keep their numbers and surrounding text', () => {
+  eq(html('Bring:\n- *tent*\n- food\n\nThanks'), 'Bring:<ul><li><strong>tent</strong></li><li>food</li></ul>Thanks');
+  eq(html('3. three\n4) four'), '<ol><li value="3">three</li><li value="4">four</li></ol>');
+  eq(parseBlocks('a\n\nb').length, 1);
+  eq(html('a\n\nb'), 'a\n\nb', 'blank lines kept without a list');
+});
+
+test('formatting stays fast on long awkward text', () => {
+  const t0 = performance.now();
+  for (const s of ['*a ', '**a ', '_a ', 'a', 'a@', 'a.', '`a ', 'www.', '*_~']) plainText(s.repeat(Math.floor(20000 / s.length)));
+  const ms = performance.now() - t0;
+  assert(ms < 1000, `${Math.round(ms)} ms`);
+});
+
+test('search looks at the text you see, not the marks', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  await r.sendMessage(c.id, ME, 'book the *night* train');
+  eq((await r.searchMessages('night train')).length, 1);
 });
 
 /* ---------------- Backup ---------------- */

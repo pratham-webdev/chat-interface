@@ -21,14 +21,48 @@ export function errText(e) {
 }
 
 let host;
-export function toast(message, kind = '') {
+/** Keep toasts clear of the message box, or of the tab bar on phones. */
+function lift() {
+  const below = document.querySelector('.composer')?.offsetHeight || document.getElementById('tabbar')?.offsetHeight || 0;
+  host.style.setProperty('--lift', `${below}px`);
+}
+
+/**
+ * opts: { action?: { label, run }, ms?, onClose? }
+ * Returns { update(message), run(), close() }. Hovering or focusing a toast with an action keeps it open.
+ */
+export function toast(message, kind = '', { action, ms = kind === 'err' ? 5000 : 3200, onClose } = {}) {
   if (!host) {
     host = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' });
     document.body.append(host);
   }
-  const el = h('div', { class: `toast ${kind}` }, message);
+  lift();
+  const label = h('span', null, message);
+  const btn = action ? h('button', { class: 'toast-act', type: 'button', onclick: () => api.run() }, action.label) : null;
+  const el = h('div', { class: `toast ${kind}${action ? ' has-act' : ''}` }, label, btn);
+  let timer = 0;
+  let open = true;
+  const wait = () => { clearTimeout(timer); timer = setTimeout(() => api.close(), ms); };
+  const api = {
+    update(text) { label.textContent = text; lift(); if (!el.matches(':hover, :focus-within')) wait(); },
+    run() { if (!open) return; api.close(); action.run(); },
+    close() {
+      if (!open) return;
+      open = false;
+      clearTimeout(timer);
+      el.remove();
+      onClose?.();
+    },
+  };
+  if (action) {
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') clearTimeout(timer); });
+    el.addEventListener('pointerleave', () => { if (open) wait(); });
+    el.addEventListener('focusin', () => clearTimeout(timer));
+    el.addEventListener('focusout', () => { if (open) wait(); });
+  }
   host.append(el);
-  setTimeout(() => el.remove(), kind === 'err' ? 5000 : 3200);
+  wait();
+  return api;
 }
 
 export function toastError(e) {

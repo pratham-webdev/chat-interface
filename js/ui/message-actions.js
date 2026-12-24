@@ -6,9 +6,9 @@ import { openPopover, closePopover } from './popover.js';
 import { pushLayer } from './back.js';
 import { ME } from '../repo.js';
 import { activeMembers, isReadOnly } from './model.js';
-import { focusMessage } from './messages.js';
-import { confirmDialog } from './dialogs.js';
+import { focusMessage, setTabStop } from './messages.js';
 import { toast, toastError } from './toast.js';
+import { offerUndo, undoNow } from './undo.js';
 
 const LONG_PRESS = 450;  // ms
 const MOVE_LIMIT = 10;   // px a finger may drift during a long press
@@ -57,10 +57,8 @@ export function attachMessageActions(app, list, repaint) {
     const save = async () => {
       const value = ta.value;
       if (!value.trim()) {
-        if (await confirmDialog({ title: 'Delete this message?', message: 'You cleared the text. Delete the message instead? This can’t be undone.', confirm: 'Delete', danger: true })) {
-          const i = indexOf(m.id);
-          try { await actions.deleteMessage(m.id); releaseBack(); restoreFocus(m.id, i); } catch (e) { toastError(e); }
-        } else ta.focus();
+        releaseBack();
+        remove(node); // cleared text means delete; Undo brings the original back
         return;
       }
       if (value === m.text) { cancel(); return; }
@@ -108,11 +106,15 @@ export function attachMessageActions(app, list, repaint) {
   async function remove(node) {
     const m = msgOf(node.dataset.id);
     if (!m) return;
-    const preview = m.text.length > 120 ? `${m.text.slice(0, 120)}…` : m.text;
-    const ok = await confirmDialog({ title: 'Delete message?', message: [h('q', { class: 'quote' }, preview), h('br'), 'This can’t be undone.'], confirm: 'Delete', danger: true });
-    if (!ok) { focusMessage(list, byId(m.id)); return; }
     const i = indexOf(m.id);
-    try { await actions.deleteMessage(m.id); restoreFocus(m.id, i); } catch (e) { toastError(e); }
+    try {
+      const deleted = await actions.deleteMessage(m.id);
+      restoreFocus(m.id, i);
+      offerUndo('Message deleted', async () => {
+        await actions.restoreMessage(deleted);
+        if (store.getState().activeId === deleted.conversationId) restoreFocus(deleted.id, i);
+      }, toastError);
+    } catch (e) { toastError(e); }
   }
 
   async function copy(node) {
@@ -145,7 +147,9 @@ export function attachMessageActions(app, list, repaint) {
     markOpen(node, !!document.querySelector('.pop'));
   }
 
+  let held = false; // a long press just opened the menu; letting go mustn't also open a link
   list.addEventListener('click', (e) => {
+    if (held) { held = false; if (e.target.closest('a')) e.preventDefault(); return; }
     const btn = e.target.closest('[data-act]');
     const node = e.target.closest('.msg');
     if (!btn || !node || !list.contains(node) || node.classList.contains('editing')) return;
@@ -164,11 +168,12 @@ export function attachMessageActions(app, list, repaint) {
   const endPress = () => { if (press) { clearTimeout(press.timer); press.node.classList.remove('pressing'); press = null; } };
   list.addEventListener('pointerdown', (e) => {
     endPress();
+    held = false;
     const node = e.pointerType !== 'mouse' && e.isPrimary && pressable(e);
     if (!node) return;
     const at = { clientX: e.clientX, clientY: e.clientY };
     node.classList.add('pressing');
-    press = { node, ...at, timer: setTimeout(() => { endPress(); navigator.vibrate?.(10); openAt(node, at); }, LONG_PRESS) };
+    press = { node, ...at, timer: setTimeout(() => { endPress(); held = true; navigator.vibrate?.(10); openAt(node, at); }, LONG_PRESS) };
   });
   list.addEventListener('pointermove', (e) => {
     if (press && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) > MOVE_LIMIT) endPress();
@@ -186,10 +191,7 @@ export function attachMessageActions(app, list, repaint) {
   // Keep the roving Tab stop on whichever message last had focus.
   list.addEventListener('focusin', (e) => {
     const node = e.target.closest?.('.msg');
-    if (node && node.tabIndex !== 0) {
-      for (const m of list.querySelectorAll('.msg[tabindex="0"]')) m.tabIndex = -1;
-      node.tabIndex = 0;
-    }
+    if (node && node.tabIndex !== 0) setTabStop(list, node);
   });
 
   list.addEventListener('keydown', (e) => {
@@ -212,6 +214,8 @@ export function attachMessageActions(app, list, repaint) {
     } else if (onRow && e.key === 'Delete') {
       e.preventDefault();
       remove(node);
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+      if (undoNow()) e.preventDefault();
     } else if (onRow && (e.key === 'e' || e.key === 'E')) {
       e.preventDefault();
       startEdit(node);

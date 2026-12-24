@@ -2,9 +2,11 @@
 // Chat style: tailed bubbles, mine on the right. Workspace style: full-width rows with name and time.
 import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
+import { richText } from './richtext.js';
 import { ME } from '../repo.js';
 import { personOf } from './model.js';
 import { emojiCount } from '../util/emoji-only.js';
+import { matcher } from '../util/find.js';
 import { clock, dayLabel, sameDay, fullTime } from '../util/time.js';
 
 const RUN_GAP = 5 * 60 * 1000;
@@ -29,7 +31,7 @@ function bubble(m, p, { first, last, group, answered }) {
   },
   h('div', { class: 'b' },
     !me && group && first ? h('div', { class: `who${p.deletedAt ? ' deleted' : ''}` }, nameOf(p)) : null,
-    h('span', { class: 'tx' }, m.text),
+    h('span', { class: 'tx' }, richText(m.text)),
     h('span', { class: 'tm', title: fullTime(m.createdAt) }, m.editedAt ? 'edited · ' : '', clock(m.createdAt),
       // Purely for looks: they turn coloured once someone has written back.
       me ? h('span', { class: `ticks${answered ? ' seen' : ''}`, 'aria-hidden': 'true' }, icon('ticks', 15)) : null),
@@ -48,7 +50,7 @@ function row(m, p, { first }) {
       h('b', { class: p.deletedAt ? 'deleted' : null }, me ? p.name : nameOf(p)),
       me ? h('span', { class: 'you' }, 'you') : null,
       h('span', { class: 'tm', title: fullTime(m.createdAt) }, clock(m.createdAt))) : null,
-    h('div', { class: 'tx' }, m.text, m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null)),
+    h('div', { class: 'tx' }, richText(m.text), m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null)),
   h('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Message actions' },
     tool('copy', 'copy', 'Copy'),
     tool('edit', 'pen', 'Edit'),
@@ -80,13 +82,50 @@ export function renderMessages(container, { messages, people, conv, style }) {
   mount(container, nodes);
   // Roving tabindex: the message list is one Tab stop; arrow keys move between messages.
   const msgs = container.querySelectorAll('.msg');
-  if (msgs.length) msgs[msgs.length - 1].tabIndex = 0;
+  if (msgs.length) setTabStop(container, msgs[msgs.length - 1]);
+}
+
+/** Make node the list's single Tab stop. Tab then moves on through its links. */
+export function setTabStop(container, node) {
+  for (const m of container.querySelectorAll('.msg[tabindex="0"]')) {
+    m.tabIndex = -1;
+    for (const a of m.querySelectorAll('.tx a')) a.tabIndex = -1;
+  }
+  node.tabIndex = 0;
+  for (const a of node.querySelectorAll('.tx a')) a.tabIndex = 0;
 }
 
 /** Make node the list's single Tab stop and focus it. */
 export function focusMessage(container, node) {
   if (!node) return;
-  for (const m of container.querySelectorAll('.msg[tabindex="0"]')) m.tabIndex = -1;
-  node.tabIndex = 0;
+  setTabStop(container, node);
   node.focus({ preventScroll: false });
+}
+
+/** Highlight a query's matches inside a message without touching its DOM. Pass null to clear. */
+export function highlightText(node, query) {
+  if (typeof Highlight !== 'function' || !CSS.highlights) return; // older browsers still get the flash
+  CSS.highlights.delete('found');
+  const re = node && matcher(query, 'giu');
+  const tx = re && node.querySelector('.tx');
+  if (!tx) return;
+  const walker = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT);
+  const parts = [];
+  let text = '';
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+    if (t.parentElement.closest('.ed')) continue;
+    parts.push({ t, at: text.length });
+    text += t.data;
+  }
+  const locate = (i, end) => {
+    const p = parts.findLast((x) => (end ? x.at < i : x.at <= i));
+    return [p.t, i - p.at];
+  };
+  const ranges = [...text.matchAll(re)].map((m) => {
+    const r = new Range();
+    r.setStart(...locate(m.index, false));
+    r.setEnd(...locate(m.index + m[0].length, true));
+    return r;
+  });
+  if (ranges.length) CSS.highlights.set('found', new Highlight(...ranges));
 }
