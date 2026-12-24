@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { richText } from './richtext.js';
 import { ME } from '../repo.js';
 import { personOf } from './model.js';
+import { emojiCount } from '../util/emoji-only.js';
 import { matcher } from '../util/find.js';
 import { clock, dayLabel, sameDay, fullTime } from '../util/time.js';
 
@@ -16,16 +17,24 @@ function nameOf(p) {
   return p.deletedAt ? `${p.name} (deleted)` : p.name;
 }
 
-function bubble(m, p, { first, last, group }) {
+/** data-big: how many emoji, for messages that are nothing else. */
+function big(m) {
+  const n = emojiCount(m.text);
+  return n ? { big: n } : {};
+}
+
+function bubble(m, p, { first, last, group, answered }) {
   const me = m.senderId === ME;
   return h('div', {
     class: `msg bm${me ? ' me' : ''}${first ? ' first' : ''}${last ? ' last' : ''}`,
-    dataset: { id: m.id, c: p.color }, tabindex: '-1',
+    dataset: { id: m.id, c: p.color, ...big(m) }, tabindex: '-1',
   },
   h('div', { class: 'b' },
     !me && group && first ? h('div', { class: `who${p.deletedAt ? ' deleted' : ''}` }, nameOf(p)) : null,
     h('span', { class: 'tx' }, richText(m.text)),
-    h('span', { class: 'tm', title: fullTime(m.createdAt) }, m.editedAt ? 'edited · ' : '', clock(m.createdAt)),
+    h('span', { class: 'tm', title: fullTime(m.createdAt) }, m.editedAt ? 'edited · ' : '', clock(m.createdAt),
+      // Purely for looks: they turn coloured once someone has written back.
+      me ? h('span', { class: `ticks${answered ? ' seen' : ''}`, 'aria-hidden': 'true' }, icon('ticks', 15)) : null),
     h('button', { class: 'act', type: 'button', tabindex: '-1', 'aria-label': 'Message actions', 'aria-haspopup': 'menu', dataset: { act: 'menu' } }, icon('down', 16))));
 }
 
@@ -33,7 +42,7 @@ function row(m, p, { first }) {
   const me = m.senderId === ME;
   const tool = (act, ic, label, cls = '') => h('button', { class: cls, type: 'button', tabindex: '-1', title: label, 'aria-label': label, dataset: { act } }, icon(ic, 16));
   return h('div', {
-    class: `msg rm${first ? ' first' : ''}${me ? ' me' : ''}`, dataset: { id: m.id }, tabindex: '-1',
+    class: `msg rm${first ? ' first' : ''}${me ? ' me' : ''}`, dataset: { id: m.id, ...big(m) }, tabindex: '-1',
   },
   first ? avatarEl(p, 'm') : h('span', { class: 'gutter', title: fullTime(m.createdAt) }, clock(m.createdAt)),
   h('div', { class: 'rm-body' },
@@ -60,6 +69,7 @@ export function renderMessages(container, { messages, people, conv, style }) {
   }
   const group = conv.type === 'group';
   const nodes = [];
+  const lastReply = messages.findLastIndex((m) => m.senderId !== ME);
   messages.forEach((m, i) => {
     const prev = messages[i - 1];
     const next = messages[i + 1];
@@ -67,7 +77,7 @@ export function renderMessages(container, { messages, people, conv, style }) {
     const p = personOf(people, m.senderId);
     const first = !sameRun(prev, m);
     const last = !sameRun(m, next);
-    nodes.push(style === 'workspace' ? row(m, p, { first }) : bubble(m, p, { first, last, group }));
+    nodes.push(style === 'workspace' ? row(m, p, { first }) : bubble(m, p, { first, last, group, answered: i < lastReply }));
   });
   mount(container, nodes);
   // Roving tabindex: the message list is one Tab stop; arrow keys move between messages.

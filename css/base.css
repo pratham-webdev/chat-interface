@@ -91,7 +91,7 @@ textarea.ip { resize: vertical; min-height: 80px; line-height: 1.4; }
 
 /* People picker rows (checkbox list) */
 .pick-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; margin: 0 -6px; padding: 0 6px; }
-.pick { display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 12px; cursor: pointer; min-height: 48px; }
+.pick { text-align: left; display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 12px; cursor: pointer; min-height: 48px; }
 .pick:hover { background: var(--panel-2); }
 .pick .pick-n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cbx { appearance: none; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--ink-3); display: grid; place-items: center; cursor: pointer; flex: none; margin: 0; }

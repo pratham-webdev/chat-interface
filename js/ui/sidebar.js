@@ -5,7 +5,7 @@ import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
 import { openPopover } from './popover.js';
 import { ME } from '../repo.js';
-import { convDisplay, personOf, firstName } from './model.js';
+import { convDisplay, personOf, firstName, isYourTurn } from './model.js';
 import { shortTime, fullTime } from '../util/time.js';
 import { snippet } from '../util/find.js';
 import { plainText } from '../util/format.js';
@@ -24,6 +24,8 @@ function preview(conv, people, draft) {
   if (conv.type === 'group') return [h('b', null, `${firstName(personOf(people, m.senderId).name)}: `), line];
   return line;
 }
+
+const turnDot = () => h('span', { class: 'turn-dot', title: 'Your turn to reply' }, h('span', { class: 'sr-only' }, ' (your turn to reply)'));
 
 function matches(conv, people, q) {
   if (!q) return true;
@@ -97,8 +99,9 @@ export function initSidebar(app) {
 
   function chatRow(conv, s) {
     const d = convDisplay(conv, s.people);
+    const turn = isYourTurn(conv, s.people);
     return h('button', {
-      class: `cv${conv.id === s.activeId ? ' on' : ''}`, type: 'button', dataset: { id: conv.id, fk: `cv-${conv.id}` },
+      class: `cv${conv.id === s.activeId ? ' on' : ''}${turn ? ' turn' : ''}`, type: 'button', dataset: { id: conv.id, fk: `cv-${conv.id}` },
       'aria-current': conv.id === s.activeId ? 'true' : null, onclick: () => actions.openConversation(conv.id),
     },
     avatarEl(d, 'l'),
@@ -106,20 +109,21 @@ export function initSidebar(app) {
       h('span', { class: 'cv-t' },
         h('span', { class: 'cv-n' }, d.name, d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null),
         h('span', { class: 'cv-tm' }, shortTime(conv.lastMessage?.createdAt ?? conv.updatedAt))),
-      h('span', { class: 'cv-p' }, preview(conv, s.people, conv.id === s.activeId && s.view === 'chat' ? '' : s.drafts.get(conv.id)))));
+      h('span', { class: 'cv-b' }, h('span', { class: 'cv-p' }, preview(conv, s.people, conv.id === s.activeId && s.view === 'chat' ? '' : s.drafts.get(conv.id))), turn ? turnDot() : null)));
   }
 
   function wsItem(conv, s) {
     const d = convDisplay(conv, s.people);
     const active = conv.id === s.activeId;
-    const unread = !active && conv.updatedAt > (conv.lastOpenedAt ?? 0);
+    const turn = isYourTurn(conv, s.people);
     return h('button', {
-      class: `it${active ? ' on' : ''}${unread ? ' bold' : ''}`, type: 'button', dataset: { id: conv.id, fk: `cv-${conv.id}` },
+      class: `it${active ? ' on' : ''}${turn ? ' turn' : ''}`, type: 'button', dataset: { id: conv.id, fk: `cv-${conv.id}` },
       'aria-current': active ? 'true' : null, onclick: () => actions.openConversation(conv.id),
     },
     h('span', { class: 'it-gl' }, d.group ? icon('hash', 16) : avatarEl(d, 'xs')),
     h('span', { class: 'it-n' }, d.name), d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null,
-    s.drafts.has(conv.id) && !(active && s.view === 'chat') ? h('span', { class: 'it-draft', title: 'Unsent draft' }, icon('pen', 13), h('span', { class: 'sr-only' }, ' (unsent draft)')) : null);
+    s.drafts.has(conv.id) && !(active && s.view === 'chat') ? h('span', { class: 'it-draft', title: 'Unsent draft' }, icon('pen', 13), h('span', { class: 'sr-only' }, ' (unsent draft)')) : null,
+    turn ? turnDot() : null);
   }
 
   /** Matching messages, newest first. Choosing one opens its chat at that message. */

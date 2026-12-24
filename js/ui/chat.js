@@ -10,6 +10,7 @@ import { openNewChat, openNewGroup } from './dlg-new.js';
 import { openChatDetails } from './dlg-group.js';
 
 const NEAR_BOTTOM = 120;
+const SHOW_JUMP = 320; // px above the newest message before the jump button appears
 
 export function initChat(app) {
   const { store, actions } = app;
@@ -59,18 +60,29 @@ export function initChat(app) {
     const head = h('header', { class: 'ch' });
     const inner = h('div', { class: 'msgs-inner' });
     const msgs = h('div', { class: 'msgs', role: 'log', 'aria-label': 'Messages', tabindex: '-1' }, inner);
-    const composer = createComposer(app, { convId: s.activeId });
+    const composer = createComposer(app, {
+      convId: s.activeId,
+      onEditLast: () => messageActions.editLast(store.getState().senderId, () => composer.focus()),
+    });
+    const jump = h('button', { class: 'jump', type: 'button', hidden: true, 'aria-label': 'Jump to the newest message', title: 'Newest message', onclick: () => {
+      msgs.scrollTo({ top: msgs.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    } }, icon('down', 22));
+    composer.el.append(jump);
     mount(root, head, msgs, composer.el);
     refs?.ro?.disconnect();
     // When the composer grows (long draft, "Writing as" strip) or the window resizes,
     // stay pinned to the newest message if you were already at the bottom.
-    msgs.addEventListener('scroll', () => { refs.pinned = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < NEAR_BOTTOM; }, { passive: true });
+    msgs.addEventListener('scroll', () => {
+      const below = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight;
+      refs.pinned = below < NEAR_BOTTOM;
+      jump.hidden = below < SHOW_JUMP;
+    }, { passive: true });
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (refs?.pinned) msgs.scrollTop = msgs.scrollHeight; }) : null;
     ro?.observe(msgs);
     ro?.observe(inner);
     ro?.observe(composer.el);
     refs = { convId: s.activeId, head, msgs, inner, composer, count: -1, ro, pinned: true };
-    attachMessageActions(app, msgs, () => paint(store.getState(), true));
+    const messageActions = attachMessageActions(app, msgs, () => paint(store.getState(), true));
     prev = {};
   }
 
@@ -85,6 +97,7 @@ export function initChat(app) {
     const grew = !fresh && s.messages.length > refs.count && lastId !== refs.lastId;
     const top = el.scrollTop;
     renderMessages(refs.inner, { messages: s.messages, people: s.people, conv, style: s.settings.chatStyle });
+    if (grew && s.messages.length === refs.count + 1) refs.inner.lastElementChild?.classList.add('arrive');
     refs.count = s.messages.length;
     refs.lastId = lastId;
     if (!keepScroll && (fresh || grew || nearBottom)) el.scrollTop = el.scrollHeight;

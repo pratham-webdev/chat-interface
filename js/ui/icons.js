@@ -24,6 +24,7 @@ const PATHS = {
   check: `<path ${S} stroke-width="2.6" d="m5 12.5 4.5 4.5L19 7.5"/>`,
   download: `<path ${S} d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>`,
   upload: `<path ${S} d="M12 20V9m-5 5 5-5 5 5M5 4h14"/>`,
+  ticks: `<path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="m2 13 4 4 8.5-9.5M11.5 16l1 1L21 7.5"/>`,
   copy: `<g ${S}><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h8.5A1.5 1.5 0 0 1 15 5v.5"/></g>`,
   lock: `<g ${S}><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g>`,
 };
