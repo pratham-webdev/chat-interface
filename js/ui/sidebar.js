@@ -8,6 +8,7 @@ import { ME } from '../repo.js';
 import { convDisplay, personOf, firstName } from './model.js';
 import { shortTime, fullTime } from '../util/time.js';
 import { snippet } from '../util/find.js';
+import { plainText } from '../util/format.js';
 import { openNewChat, openNewGroup } from './dlg-new.js';
 import { openPeople, openPersonForm } from './dlg-people.js';
 import { openSettings } from './dlg-settings.js';
@@ -17,7 +18,7 @@ const MAX_FOUND = 50;
 function preview(conv, people) {
   const m = conv.lastMessage;
   if (!m) return h('em', null, conv.type === 'group' ? 'New group' : 'No messages yet');
-  const line = m.text.split('\n').find((l) => l.trim()) || m.text;
+  const line = plainText(m.text.split('\n').find((l) => l.trim()) || m.text);
   if (m.senderId === ME) return `You: ${line}`;
   if (conv.type === 'group') return [h('b', null, `${firstName(personOf(people, m.senderId).name)}: `), line];
   return line;
@@ -130,7 +131,7 @@ export function initSidebar(app) {
       h('h2', { class: 'mr-h' }, 'Messages'),
       found.slice(0, MAX_FOUND).map(({ m, conv }) => {
         const d = convDisplay(conv, s.people);
-        const cut = snippet(m.text, s.found.query);
+        const cut = snippet(plainText(m.text), s.found.query);
         const who = m.senderId === ME ? 'You: ' : conv.type === 'group' ? `${firstName(personOf(s.people, m.senderId).name)}: ` : '';
         return h('button', {
           class: 'mr', type: 'button', dataset: { fk: `mr-${m.id}` },

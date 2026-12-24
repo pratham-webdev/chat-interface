@@ -2,6 +2,7 @@
 // Chat style: tailed bubbles, mine on the right. Workspace style: full-width rows with name and time.
 import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
+import { richText } from './richtext.js';
 import { ME } from '../repo.js';
 import { personOf } from './model.js';
 import { matcher } from '../util/find.js';
@@ -23,7 +24,7 @@ function bubble(m, p, { first, last, group }) {
   },
   h('div', { class: 'b' },
     !me && group && first ? h('div', { class: `who${p.deletedAt ? ' deleted' : ''}` }, nameOf(p)) : null,
-    h('span', { class: 'tx' }, m.text),
+    h('span', { class: 'tx' }, richText(m.text)),
     h('span', { class: 'tm', title: fullTime(m.createdAt) }, m.editedAt ? 'edited · ' : '', clock(m.createdAt)),
     h('button', { class: 'act', type: 'button', tabindex: '-1', 'aria-label': 'Message actions', 'aria-haspopup': 'menu', dataset: { act: 'menu' } }, icon('down', 16))));
 }
@@ -40,7 +41,7 @@ function row(m, p, { first }) {
       h('b', { class: p.deletedAt ? 'deleted' : null }, me ? p.name : nameOf(p)),
       me ? h('span', { class: 'you' }, 'you') : null,
       h('span', { class: 'tm', title: fullTime(m.createdAt) }, clock(m.createdAt))) : null,
-    h('div', { class: 'tx' }, m.text, m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null)),
+    h('div', { class: 'tx' }, richText(m.text), m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null)),
   h('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Message actions' },
     tool('edit', 'pen', 'Edit'),
     tool('swap', 'swap', 'Change sender'),
@@ -70,14 +71,23 @@ export function renderMessages(container, { messages, people, conv, style }) {
   mount(container, nodes);
   // Roving tabindex: the message list is one Tab stop; arrow keys move between messages.
   const msgs = container.querySelectorAll('.msg');
-  if (msgs.length) msgs[msgs.length - 1].tabIndex = 0;
+  if (msgs.length) setTabStop(container, msgs[msgs.length - 1]);
+}
+
+/** Make node the list's single Tab stop. Tab then moves on through its links. */
+export function setTabStop(container, node) {
+  for (const m of container.querySelectorAll('.msg[tabindex="0"]')) {
+    m.tabIndex = -1;
+    for (const a of m.querySelectorAll('.tx a')) a.tabIndex = -1;
+  }
+  node.tabIndex = 0;
+  for (const a of node.querySelectorAll('.tx a')) a.tabIndex = 0;
 }
 
 /** Make node the list's single Tab stop and focus it. */
 export function focusMessage(container, node) {
   if (!node) return;
-  for (const m of container.querySelectorAll('.msg[tabindex="0"]')) m.tabIndex = -1;
-  node.tabIndex = 0;
+  setTabStop(container, node);
   node.focus({ preventScroll: false });
 }
 

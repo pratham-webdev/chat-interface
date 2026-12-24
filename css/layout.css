@@ -161,3 +161,12 @@ q.quote { display: block; margin: 4px 0 2px; padding: 8px 12px; border-left: 3px
 .rm.flash, .bm.flash .b { animation: msg-flash 1.8s ease-out; }
 @keyframes msg-flash { 0%, 35% { background-color: color-mix(in srgb, var(--accent) 32%, var(--panel)); } }
 @media (prefers-reduced-motion: reduce) { .rm.flash, .bm.flash .b { background-color: color-mix(in srgb, var(--accent) 32%, var(--panel)); } }
+
+/* Formatted message text */
+.tx a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+.tx a:hover { text-decoration-thickness: 2px; }
+.tx strong { font-weight: 700; }
+.tx code { font: .9em var(--mono); background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 5px; padding: 1px 4px; }
+.tx ul, .tx ol { margin: 3px 0; padding-left: 1.5em; white-space: normal; }
+.tx ol { padding-left: 2.1em; }
+.tx li { white-space: pre-wrap; }

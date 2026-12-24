@@ -3,7 +3,7 @@ import { h } from './dom.js';
 import { openPopover } from './popover.js';
 import { ME } from '../repo.js';
 import { activeMembers, isReadOnly } from './model.js';
-import { focusMessage } from './messages.js';
+import { focusMessage, setTabStop } from './messages.js';
 import { confirmDialog } from './dialogs.js';
 import { toastError } from './toast.js';
 
@@ -107,6 +107,7 @@ export function attachMessageActions(app, list, repaint) {
     const btn = e.target.closest('[data-act]');
     const node = e.target.closest('.msg');
     if (!node || !list.contains(node) || node.classList.contains('editing')) return;
+    if (e.target.closest('.tx a')) return; // a link opens; it isn't a tap on the message
     if (!btn) {
       // On touch screens there's no hover, so a tap on a message opens its actions (unless text is being selected).
       if (touch.matches && !String(getSelection()).length) menu(node, node.querySelector('.b') || node);
@@ -123,10 +124,7 @@ export function attachMessageActions(app, list, repaint) {
   // Keep the roving Tab stop on whichever message last had focus.
   list.addEventListener('focusin', (e) => {
     const node = e.target.closest?.('.msg');
-    if (node && node.tabIndex !== 0) {
-      for (const m of list.querySelectorAll('.msg[tabindex="0"]')) m.tabIndex = -1;
-      node.tabIndex = 0;
-    }
+    if (node && node.tabIndex !== 0) setTabStop(list, node);
   });
 
   list.addEventListener('keydown', (e) => {

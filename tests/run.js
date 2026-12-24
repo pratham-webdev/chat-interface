@@ -3,6 +3,8 @@ import { openDB, deleteDB } from '../js/db.js';
 import { createRepo, ME } from '../js/repo.js';
 import { createStore } from '../js/store.js';
 import { snippet } from '../js/util/find.js';
+import { parseInline, parseBlocks, plainText } from '../js/util/format.js';
+import { richText } from '../js/ui/richtext.js';
 
 const DB = 'practice-chat-test';
 const results = document.getElementById('results');
@@ -214,6 +216,52 @@ test('search snippets keep the match and the original letters', () => {
   assert(s.before.startsWith('…') && s.before.endsWith('to the '), s.before);
   eq(s.after, ' together');
   eq(snippet('nothing here', 'x'), null);
+});
+
+/* ---------------- Formatting ---------------- */
+
+const html = (text) => { const d = document.createElement('div'); d.append(...richText(text).flat(Infinity)); return d.innerHTML; };
+
+test('bold, italic, strikethrough and code', () => {
+  eq(html('*a* _b_ ~c~ `d*e*`'), '<strong>a</strong> <em>b</em> <s>c</s> <code>d*e*</code>');
+  eq(html('**both** *_nested_*!'), '<strong>both</strong> <strong><em>nested</em></strong>!');
+});
+
+test('ordinary punctuation is left alone', () => {
+  for (const s of ['2 * 3 * 4', 'snake_case_name', '*footnote', 'x * a*', '~5 or ~6', '**', '__init__', '`', '```', '5*3*2', '-5 degrees', '*one\ntwo*']) eq(html(s), s, s);
+});
+
+test('links open safely and leave the sentence its punctuation', () => {
+  const link = (s) => parseInline(s).filter((t) => t.type === 'link').map((t) => `${t.text}>${t.href}`).join('|');
+  eq(link('see https://a.example/x_y_z, ok'), 'https://a.example/x_y_z>https://a.example/x_y_z');
+  eq(link('(www.example.com)'), 'www.example.com>https://www.example.com/');
+  eq(link('https://e.example/a_(b).'), 'https://e.example/a_(b)>https://e.example/a_(b)');
+  eq(link('mail me@example.com.'), 'me@example.com>mailto:me@example.com');
+  eq(link('javascript:alert(1) https:// www. a@b'), '');
+  eq(html('*www.example.com*'), '<strong><a href="https://www.example.com/" target="_blank" rel="noopener noreferrer" tabindex="-1">www.example.com</a></strong>');
+  eq(html('<b>hi</b> <img src=x onerror=alert(1)>'), '&lt;b&gt;hi&lt;/b&gt; &lt;img src=x onerror=alert(1)&gt;');
+});
+
+test('lists keep their numbers and surrounding text', () => {
+  eq(html('Bring:\n- *tent*\n- food\n\nThanks'), 'Bring:<ul><li><strong>tent</strong></li><li>food</li></ul>Thanks');
+  eq(html('3. three\n4) four'), '<ol><li value="3">three</li><li value="4">four</li></ol>');
+  eq(parseBlocks('a\n\nb').length, 1);
+  eq(html('a\n\nb'), 'a\n\nb', 'blank lines kept without a list');
+});
+
+test('formatting stays fast on long awkward text', () => {
+  const t0 = performance.now();
+  for (const s of ['*a ', '**a ', '_a ', 'a', 'a@', 'a.', '`a ', 'www.', '*_~']) plainText(s.repeat(Math.floor(20000 / s.length)));
+  const ms = performance.now() - t0;
+  assert(ms < 1000, `${Math.round(ms)} ms`);
+});
+
+test('search looks at the text you see, not the marks', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  await r.sendMessage(c.id, ME, 'book the *night* train');
+  eq((await r.searchMessages('night train')).length, 1);
 });
 
 /* ---------------- Backup ---------------- */
