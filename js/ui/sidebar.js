@@ -15,7 +15,8 @@ import { openSettings } from './dlg-settings.js';
 
 const MAX_FOUND = 50;
 
-function preview(conv, people) {
+function preview(conv, people, draft) {
+  if (draft) return [h('span', { class: 'cv-draft' }, 'Draft: '), draft.split('\n').find((l) => l.trim())];
   const m = conv.lastMessage;
   if (!m) return h('em', null, conv.type === 'group' ? 'New group' : 'No messages yet');
   const line = plainText(m.text.split('\n').find((l) => l.trim()) || m.text);
@@ -55,6 +56,9 @@ export function initSidebar(app) {
       onkeydown: (e) => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; actions.setQuery(''); } },
     }));
 
+  // Phones: a round button within thumb reach replaces the one in the header.
+  const fab = () => h('button', { class: 'fab', type: 'button', 'aria-label': 'New chat, group or person', 'aria-haspopup': 'menu', onclick: (e) => newMenu(e.currentTarget) }, icon('plus', 24));
+
   function build(style) {
     built = style;
     list = h('div', { class: 'sb-list' });
@@ -63,8 +67,8 @@ export function initSidebar(app) {
       mount(root,
         h('div', { class: 'sb-head' },
           h('h1', { class: 'sb-title' }, 'Practice'),
-          h('button', { class: 'ws-new', type: 'button', title: 'New…', 'aria-label': 'New chat, group or person', 'aria-haspopup': 'menu', onclick: (e) => newMenu(e.currentTarget) }, icon('pen', 17))),
-        search(), status, list);
+          h('button', { class: 'ws-new wide-only', type: 'button', title: 'New…', 'aria-label': 'New chat, group or person', 'aria-haspopup': 'menu', onclick: (e) => newMenu(e.currentTarget) }, icon('pen', 17))),
+        search(), status, list, fab());
     } else {
       chips = h('div', { class: 'sb-chips', role: 'group', 'aria-label': 'Filter' },
         [['all', 'All'], ['direct', 'Direct'], ['groups', 'Groups']].map(([id, label]) =>
@@ -72,10 +76,10 @@ export function initSidebar(app) {
       mount(root,
         h('div', { class: 'sb-head' },
           h('h1', { class: 'sb-title' }, 'Chats'),
-          h('button', { class: 'icon-btn', type: 'button', title: 'New…', 'aria-label': 'New chat, group or person', 'aria-haspopup': 'menu', onclick: (e) => newMenu(e.currentTarget) }, icon('pen', 20)),
-          h('button', { class: 'icon-btn', type: 'button', title: 'People', 'aria-label': 'People', onclick: () => openPeople(app) }, icon('ppl', 20)),
-          h('button', { class: 'icon-btn', type: 'button', title: 'Settings', 'aria-label': 'Settings', onclick: () => openSettings(app) }, icon('gear', 20))),
-        search(), chips, status, list);
+          h('button', { class: 'icon-btn wide-only', type: 'button', title: 'New…', 'aria-label': 'New chat, group or person', 'aria-haspopup': 'menu', onclick: (e) => newMenu(e.currentTarget) }, icon('pen', 20)),
+          h('button', { class: 'icon-btn wide-only', type: 'button', title: 'People', 'aria-label': 'People', onclick: () => openPeople(app) }, icon('ppl', 20)),
+          h('button', { class: 'icon-btn wide-only', type: 'button', title: 'Settings', 'aria-label': 'Settings', onclick: () => openSettings(app) }, icon('gear', 20))),
+        search(), chips, status, list, fab());
     }
   }
 
@@ -102,7 +106,7 @@ export function initSidebar(app) {
       h('span', { class: 'cv-t' },
         h('span', { class: 'cv-n' }, d.name, d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null),
         h('span', { class: 'cv-tm' }, shortTime(conv.lastMessage?.createdAt ?? conv.updatedAt))),
-      h('span', { class: 'cv-p' }, preview(conv, s.people))));
+      h('span', { class: 'cv-p' }, preview(conv, s.people, conv.id === s.activeId && s.view === 'chat' ? '' : s.drafts.get(conv.id)))));
   }
 
   function wsItem(conv, s) {
@@ -114,7 +118,8 @@ export function initSidebar(app) {
       'aria-current': active ? 'true' : null, onclick: () => actions.openConversation(conv.id),
     },
     h('span', { class: 'it-gl' }, d.group ? icon('hash', 16) : avatarEl(d, 'xs')),
-    h('span', { class: 'it-n' }, d.name), d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null);
+    h('span', { class: 'it-n' }, d.name), d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null,
+    s.drafts.has(conv.id) && !(active && s.view === 'chat') ? h('span', { class: 'it-draft', title: 'Unsent draft' }, icon('pen', 13), h('span', { class: 'sr-only' }, ' (unsent draft)')) : null);
   }
 
   /** Matching messages, newest first. Choosing one opens its chat at that message. */
@@ -168,7 +173,7 @@ export function initSidebar(app) {
     const style = s.settings.chatStyle;
     if (built !== style) { build(style); force = true; }
     if (!force && prev.conversations === s.conversations && prev.people === s.people && prev.activeId === s.activeId
-      && prev.filter === s.filter && prev.query === s.query && prev.found === s.found) return;
+      && prev.filter === s.filter && prev.query === s.query && prev.found === s.found && prev.drafts === s.drafts && prev.view === s.view) return;
     prev = s;
 
     const q = s.query.trim().toLocaleLowerCase();

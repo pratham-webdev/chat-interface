@@ -56,11 +56,10 @@ export function initChat(app) {
   }
 
   function build(s) {
-    const keepText = refs && refs.convId === s.activeId ? refs.composer.text : '';
     const head = h('header', { class: 'ch' });
     const inner = h('div', { class: 'msgs-inner' });
     const msgs = h('div', { class: 'msgs', role: 'log', 'aria-label': 'Messages', tabindex: '-1' }, inner);
-    const composer = createComposer(app, { text: keepText });
+    const composer = createComposer(app, { convId: s.activeId });
     mount(root, head, msgs, composer.el);
     refs?.ro?.disconnect();
     // When the composer grows (long draft, "Writing as" strip) or the window resizes,

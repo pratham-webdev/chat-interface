@@ -2,6 +2,7 @@
 import { h, mount, refocus } from './dom.js';
 import { icon } from './icons.js';
 import { errText } from './toast.js';
+import { pushLayer } from './back.js';
 import { PALETTE } from '../util/avatar.js';
 
 let seq = 0;
@@ -18,11 +19,13 @@ export function openDialog({ title, body, actions = [], wide = false, onOpen }) 
     const errEl = h('div', { class: 'dlg-err', role: 'alert' });
     let dlg;
     let done = false;
+    let release = () => {};
     const buttons = [];
     const api = {
       close(value = null) {
         if (done) return;
         done = true;
+        release();
         dlg.close();
         dlg.remove();
         // Put focus back where it was, or on the re-rendered element that replaced it.
@@ -71,6 +74,7 @@ export function openDialog({ title, body, actions = [], wide = false, onOpen }) 
     dlg.addEventListener('click', (e) => { if (e.target === dlg && dlg.dataset.down) api.close(null); delete dlg.dataset.down; });
     document.body.append(dlg);
     dlg.showModal();
+    release = pushLayer(() => api.close(null));
     // Focus the first field, else the primary button.
     (dlg.querySelector('.dlg-b [autofocus], .dlg-b input:not([type=hidden]):not([type=file]), .dlg-b textarea') || dlg.querySelector('.btn.primary'))?.focus();
     onOpen?.(api);

@@ -1,9 +1,10 @@
-// Message box with the "Sending as" chip. The sender resets to Me after every send.
+// Message box and who you're writing as. Direct chats: tap the avatar to swap between you and them.
+// Groups: a row of faces above the box. The sender goes back to Me after every send, unless you lock it.
 import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
-import { openPopover } from './popover.js';
 import { ME } from '../repo.js';
 import { activeMembers, convDisplay, firstName, isReadOnly, personOf } from './model.js';
+import { getDraft } from '../drafts.js';
 import { toastError } from './toast.js';
 import { openChatDetails } from './dlg-group.js';
 import { createEmojiPicker } from './emoji.js';
@@ -13,15 +14,15 @@ const clip = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const touch = matchMedia('(hover: none)');
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-export function createComposer(app, { text = '' } = {}) {
+export function createComposer(app, { convId }) {
   const { store, actions } = app;
   let sending = false;
   let prev = {};
 
   const ta = h('textarea', { class: 'in', rows: '1', 'aria-label': 'Message', enterkeyhint: 'send' });
-  ta.value = text;
-  const strip = h('div', { class: 'as-strip', 'aria-live': 'polite' });
-  const chip = h('button', { class: 'sender-chip', type: 'button', 'aria-haspopup': 'menu' });
+  ta.value = getDraft(convId);
+  const strip = h('div', { class: 'as-strip', role: 'group', 'aria-label': 'Who you’re writing as' });
+  const chip = h('button', { class: 'sender-chip', type: 'button' });
   const hint = h('span', { class: 'hint' });
   const send = h('button', { class: 'send', type: 'button', 'aria-label': 'Send', title: 'Send' }, icon('send', 18));
   const emo = h('button', { class: 'emo-btn', type: 'button', 'aria-label': 'Emoji', title: 'Emoji (or type : and a name)', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, icon('smile', 22));
@@ -45,6 +46,7 @@ export function createComposer(app, { text = '' } = {}) {
     const end = colon ? ta.selectionStart : ta.selectionEnd;
     ta.setRangeText(char, start, end, 'end');
     autosize();
+    actions.saveDraft(convId, ta.value);
     if (colon) { picker.close(); ta.focus(); }
     else if (!touch.matches) ta.focus(); // on phones keep the picker up and the keyboard down
   }
@@ -90,9 +92,12 @@ export function createComposer(app, { text = '' } = {}) {
     if (sending || !ta.value.trim()) return;
     sending = true;
     send.disabled = true;
+    const text = ta.value;
     try {
-      await actions.send(ta.value);
-      ta.value = '';
+      await actions.send(text);
+      // Keep anything typed while the message was being saved.
+      ta.value = ta.value.startsWith(text) ? ta.value.slice(text.length) : '';
+      actions.saveDraft(convId, ta.value);
       dismissedAt = -1;
       if (picker.mode === 'colon') picker.close();
     } catch (e) {
@@ -104,23 +109,34 @@ export function createComposer(app, { text = '' } = {}) {
     }
   }
 
-  function senderMenu() {
-    const s = store.getState();
-    const conv = s.conversations.find((c) => c.id === s.activeId);
-    if (!conv) return;
-    const members = activeMembers(conv, s.people);
-    const items = members.map((p) => ({
-      label: p.id === ME ? `${p.name} (you)` : p.name,
-      avatar: p,
-      checked: p.id === s.senderId,
-      onSelect: () => { actions.setSender(p.id); ta.focus(); },
-    }));
-    // Everyone else in this group was deleted: offer a way forward instead of a one-item menu.
-    if (members.length < 2 && conv.type === 'group') items.push('sep', { label: 'Add people…', icon: 'plus', onSelect: () => openChatDetails(app, conv.id) });
-    openPopover(chip, items, { title: 'Write as', align: 'start' });
+  /** Direct chats: one tap goes to the other person and back. */
+  function swapSender() {
+    actions.cycleSender(1);
+    if (!touch.matches) ta.focus();
+  }
+  function chooseSender(id) {
+    actions.setSender(id);
+    if (!touch.matches) ta.focus();
   }
 
-  ta.addEventListener('input', autosize);
+  function face(p, s) {
+    const on = p.id === s.senderId;
+    const name = p.id === ME ? 'Me' : firstName(p.name);
+    return h('button', {
+      class: `face${on ? ' on' : ''}`, type: 'button', 'aria-pressed': String(on), title: p.id === ME ? 'Write as yourself' : `Write as ${p.name}`,
+      'aria-label': p.id === ME ? 'Write as yourself' : `Write as ${p.name}`,
+      dataset: { fk: `face-${p.id}`, c: p.color }, onclick: () => chooseSender(p.id),
+    }, avatarEl(p, 'xs'), h('span', { class: 'face-n' }, name));
+  }
+  function lockButton(sender, s) {
+    return h('button', {
+      class: 'stay', type: 'button', 'aria-pressed': String(s.senderLocked), dataset: { fk: 'stay' },
+      title: s.senderLocked ? `Every message is from ${sender.name} until you switch back` : `Keep writing as ${sender.name} after sending`,
+      onclick: () => actions.lockSender(!store.getState().senderLocked),
+    }, icon('lock', 14), 'Stay');
+  }
+
+  ta.addEventListener('input', () => { autosize(); actions.saveDraft(convId, ta.value); });
   ta.addEventListener('keydown', (e) => {
     if (picker.mode === 'colon') {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dismissedAt = colonStart; picker.close(); return; }
@@ -141,14 +157,19 @@ export function createComposer(app, { text = '' } = {}) {
   });
   // Keep focus (and the phone keyboard) in the message box when the Send button is pressed.
   const keepFocus = (e) => { if (document.activeElement === ta) e.preventDefault(); };
+  const keepFocusOnTap = (e) => { if (e.target.closest('button')) keepFocus(e); };
   send.addEventListener('pointerdown', keepFocus);
   send.addEventListener('mousedown', keepFocus);
   send.addEventListener('click', submit);
-  chip.addEventListener('click', senderMenu);
+  chip.addEventListener('pointerdown', keepFocus);
+  chip.addEventListener('mousedown', keepFocus);
+  chip.addEventListener('click', swapSender);
+  strip.addEventListener('pointerdown', keepFocusOnTap);
+  strip.addEventListener('mousedown', keepFocusOnTap);
 
   function update(s, conv) {
-    if (prev.conv === conv && prev.people === s.people && prev.senderId === s.senderId && prev.enter === s.settings.enterToSend) return;
-    prev = { conv, people: s.people, senderId: s.senderId, enter: s.settings.enterToSend };
+    if (prev.conv === conv && prev.people === s.people && prev.senderId === s.senderId && prev.locked === s.senderLocked && prev.enter === s.settings.enterToSend) return;
+    prev = { conv, people: s.people, senderId: s.senderId, locked: s.senderLocked, enter: s.settings.enterToSend };
 
     const ro = isReadOnly(conv, s.people);
     box.hidden = ro;
@@ -165,13 +186,28 @@ export function createComposer(app, { text = '' } = {}) {
     const other = s.senderId !== ME;
     box.classList.toggle('as', other);
     box.dataset.c = sender.color;
-    mount(strip,
-      avatarEl(sender, 'xs'),
-      h('span', { class: 'as-note' }, 'Writing as ', h('b', null, sender.name), h('span', { class: 'muted' }, ' · switches back to you after sending')),
-      h('button', { class: 'back-me', type: 'button', onclick: () => { actions.setSender(ME); ta.focus(); } }, 'Back to me'));
-    mount(chip, avatarEl(sender, 'xs'), h('span', { class: 'sc-n' }, other ? sender.name : 'Me'), icon('down', 14));
-    chip.setAttribute('aria-label', `Writing as ${other ? sender.name : 'you'}. Change who you're writing as`);
-    chip.title = `Writing as ${other ? sender.name : 'you'} (Alt+↑/↓ to switch)`;
+    const members = activeMembers(conv, s.people);
+    const other2 = members.find((p) => p.id !== ME);
+    box.classList.toggle('grp', d.group);
+    if (d.group) {
+      const scroll = strip.querySelector('.faces')?.scrollLeft || 0;
+      const faces = h('div', { class: 'faces' }, members.map((p) => face(p, s)),
+        // Everyone else in this group was deleted: offer a way forward.
+        members.length < 2 ? h('button', { class: 'face', type: 'button', onclick: () => openChatDetails(app, conv.id) }, icon('plus', 16), h('span', { class: 'face-n' }, 'Add people')) : null);
+      mount(strip, faces, other ? lockButton(sender, s) : null);
+      faces.scrollLeft = scroll;
+      const on = faces.querySelector('.on');
+      if (on && (on.offsetLeft < faces.scrollLeft || on.offsetLeft + on.offsetWidth > faces.scrollLeft + faces.clientWidth)) faces.scrollLeft = on.offsetLeft - 8;
+    } else {
+      mount(strip,
+        h('span', { class: 'as-note', 'aria-live': 'polite' }, 'Writing as ', h('b', null, sender.name), h('span', { class: 'muted' }, s.senderLocked ? ' · until you switch back' : ' · one message')),
+        other ? lockButton(sender, s) : null);
+    }
+    mount(chip, avatarEl(sender, 'xs'), h('span', { class: 'sc-n' }, other ? sender.name : 'Me'), icon('swap', 14));
+    chip.hidden = d.group;
+    const next = other ? 'yourself' : other2?.name;
+    chip.setAttribute('aria-label', `Writing as ${other ? sender.name : 'yourself'}. Switch to ${next}`);
+    chip.title = `Write as ${next} (Alt+↑/↓)`;
     ta.placeholder = other ? `Message as ${clip(firstName(sender.name), 16)}` : `Message ${d.group && s.settings.chatStyle === 'workspace' ? '#' : ''}${clip(d.name)}`;
     const sendKeys = s.settings.enterToSend ? [h('kbd', null, 'Shift'), ' ', h('kbd', null, 'Enter'), ' new line'] : [h('kbd', null, isMac ? '⌘' : 'Ctrl'), ' ', h('kbd', null, 'Enter'), ' send'];
     mount(hint, h('kbd', null, 'Alt'), ' ', h('kbd', null, '↑'), h('kbd', null, '↓'), ' switch sender · ', sendKeys);

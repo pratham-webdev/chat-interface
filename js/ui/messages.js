@@ -43,6 +43,7 @@ function row(m, p, { first }) {
       h('span', { class: 'tm', title: fullTime(m.createdAt) }, clock(m.createdAt))) : null,
     h('div', { class: 'tx' }, richText(m.text), m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null)),
   h('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Message actions' },
+    tool('copy', 'copy', 'Copy'),
     tool('edit', 'pen', 'Edit'),
     tool('swap', 'swap', 'Change sender'),
     tool('delete', 'trash', 'Delete', 'del')));
@@ -53,8 +54,8 @@ export function renderMessages(container, { messages, people, conv, style }) {
     mount(container, h('div', { class: 'msgs-empty' },
       h('b', null, 'No messages yet'),
       h('span', null, conv.type === 'group'
-        ? 'Start the conversation. Use the avatar next to the message box to write as someone in the group.'
-        : 'Say hello. Use the avatar next to the message box when you want to write their reply.')));
+        ? 'Start the conversation. Tap a face above the message box to write as someone in the group.'
+        : 'Say hello. Tap your picture next to the message box when you want to write their reply.')));
     return;
   }
   const group = conv.type === 'group';

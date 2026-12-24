@@ -12,6 +12,8 @@ import { initSidebar } from './ui/sidebar.js';
 import { initChat } from './ui/chat.js';
 import { trackViewport } from './ui/viewport.js';
 import { dropUndo } from './ui/undo.js';
+import { trackChatView } from './ui/back.js';
+import { allDrafts, setDraft, clearDrafts } from './drafts.js';
 
 const WIDE = '(min-width: 720px)';
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
@@ -72,7 +74,7 @@ function createActions(repo, store) {
     async openConversation(id, { jump = null } = {}) {
       const seq = ++openSeq;
       if (!id) {
-        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.jump = null; });
+        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; });
         return;
       }
       const conv = await repo.markOpened(id);
@@ -85,13 +87,20 @@ function createActions(repo, store) {
         s.messages = messages;
         s.conversations = s.conversations.some((c) => c.id === id) ? replaceConv(s.conversations, conv) : [...s.conversations, conv];
         s.senderId = ME;
+        s.senderLocked = false;
+        s.drafts = allDrafts();
         s.view = 'chat';
         s.jump = jump;
       });
       actions.setSettings({ lastConversationId: id });
     },
     back() {
-      set((s) => { s.view = 'list'; });
+      set((s) => { s.view = 'list'; s.drafts = allDrafts(); });
+    },
+    /** Typing saves the draft at once; the chat list picks it up when you leave the chat. */
+    saveDraft(id, text) {
+      setDraft(id, text);
+      if (!text.trim() && get().drafts.has(id)) set((s) => { s.drafts = allDrafts(); });
     },
 
     async send(text) {
@@ -100,12 +109,16 @@ function createActions(repo, store) {
       set((s) => {
         if (s.activeId === conversation.id) s.messages = [...s.messages, message];
         s.conversations = replaceConv(s.conversations, conversation);
-        s.senderId = ME;
+        // Back to you after every message, unless you chose to stay as this person.
+        if (!s.senderLocked && s.activeId === conversation.id) s.senderId = ME;
       });
       return message;
     },
     setSender(id) {
-      set((s) => { s.senderId = id; });
+      set((s) => { s.senderId = id; if (id === ME) s.senderLocked = false; });
+    },
+    lockSender(on) {
+      set((s) => { s.senderLocked = on && s.senderId !== ME; });
     },
     cycleSender(dir) {
       const s = get();
@@ -166,13 +179,14 @@ function createActions(repo, store) {
       const conv = await repo.updateGroup(id, patch);
       set((s) => {
         s.conversations = replaceConv(s.conversations, conv);
-        if (s.activeId === id && !conv.memberIds.includes(s.senderId)) s.senderId = ME;
+        if (s.activeId === id && !conv.memberIds.includes(s.senderId)) { s.senderId = ME; s.senderLocked = false; }
       });
       return conv;
     },
     async deleteConversation(id) {
       openSeq++; // cancel any open of this chat that is still in flight
       await repo.deleteConversation(id);
+      setDraft(id, '');
       set((s) => { s.conversations = s.conversations.filter((c) => c.id !== id); });
       if (get().activeId === id) await actions.openConversation(null);
       if (loadSettings().lastConversationId === id) actions.setSettings({ lastConversationId: null });
@@ -187,7 +201,7 @@ function createActions(repo, store) {
       const person = await repo.softDeletePerson(id);
       set((s) => {
         s.people = new Map(s.people).set(person.id, person);
-        if (s.senderId === id) s.senderId = ME;
+        if (s.senderId === id) { s.senderId = ME; s.senderLocked = false; }
       });
     },
 
@@ -219,11 +233,12 @@ function createActions(repo, store) {
       await repo.ensureMe();
       const [people, conversations] = await Promise.all([repo.listPeople(), repo.listConversations()]);
       openSeq++;
+      clearDrafts();
       // Apply everything in one update so no render sees new people with old chats.
       set((s) => {
         s.people = new Map(people.map((p) => [p.id, p]));
         s.conversations = conversations;
-        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.jump = null;
+        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null;
       });
       actions.setSettings({ lastConversationId: null });
       return counts;
@@ -231,6 +246,7 @@ function createActions(repo, store) {
     async wipeAll() {
       await repo.wipe();
       clearSettings();
+      clearDrafts();
       location.reload();
     },
 
@@ -300,7 +316,7 @@ async function boot() {
     navigator.storage?.persist?.().catch(() => {});
 
     const store = createStore({
-      people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME,
+      people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME, senderLocked: false, drafts: allDrafts(),
       filter: 'all', query: '', found: null, jump: null, view: 'list', settings,
     });
     const actions = createActions(repo, store);
@@ -315,6 +331,7 @@ async function boot() {
     initRail(app);
     initSidebar(app);
     initChat(app);
+    trackChatView(store, actions);
 
     const last = settings.lastConversationId;
     if (last && matchMedia(WIDE).matches && store.getState().conversations.some((c) => c.id === last)) {

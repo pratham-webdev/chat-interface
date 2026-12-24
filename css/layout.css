@@ -49,10 +49,8 @@
 .composer textarea.in::placeholder { color: var(--ink-3); }
 .as-strip { display: none; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
 .box.as .as-strip { display: flex; }
-.as-strip b { color: var(--c); }
+.as-note b { color: var(--c); }
 .as-strip .as-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.as-strip .back-me { margin-left: auto; flex: none; border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 600; background: var(--panel-2); color: var(--ink); min-height: 30px; }
-.as-strip .back-me:hover { background: var(--panel-3); }
 .sender-chip { display: flex; align-items: center; gap: 6px; flex: none; color: var(--ink-2); }
 .sender-chip .sc-n { color: var(--ink); font-weight: 550; font-size: 13.5px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 .send { flex: none; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
@@ -169,3 +167,43 @@ kbd { font: 11px var(--mono); background: var(--panel-2); border: 1px solid var(
 .tx ul, .tx ol { margin: 3px 0; padding-left: 1.5em; white-space: normal; }
 .tx ol { padding-left: 2.1em; }
 .tx li { white-space: pre-wrap; }
+
+/* ---------- Who you're writing as ---------- */
+.box.grp .as-strip { display: flex; }
+.stay {
+  margin-left: auto; flex: none; display: flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 12px;
+  border-radius: 999px; background: var(--panel-2); color: var(--ink-2); font-size: 12.5px; font-weight: 600;
+}
+.stay:hover { background: var(--panel-3); }
+.stay[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.faces { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; position: relative; flex: 0 1 auto; padding: 1px; }
+.face {
+  flex: none; display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px 0 5px; border-radius: 999px;
+  color: var(--ink-2); font-size: 13px; border: 1.5px solid transparent;
+}
+.face:hover { background: var(--panel-2); }
+.face.on { color: var(--ink); font-weight: 600; border-color: var(--a); background: color-mix(in srgb, var(--a) 12%, var(--panel)); }
+.face:focus-visible { outline-offset: -2px; }
+
+/* Unsent drafts in the chat list */
+.cv-draft { color: var(--accent); font-weight: 600; }
+
+/* Round New button, phones only */
+.fab { display: none; }
+
+@media (max-width: 719.98px) {
+  .wide-only { display: none !important; }
+  #sidebar { position: relative; }
+  .fab {
+    position: absolute; right: 16px; bottom: 16px; z-index: 3; width: 56px; height: 56px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); box-shadow: var(--shadow-s), 0 6px 16px -6px rgb(0 0 0 / .45);
+  }
+  .sb-list { padding-bottom: 88px !important; }
+  .stay, .face { min-height: 36px; }
+}
+
+/* Touch: press and hold opens the message menu, so the text itself isn't selected by the same press. */
+@media (hover: none) {
+  .msg:not(.editing) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .msg.pressing { opacity: .82; transition: opacity .3s; }
+}

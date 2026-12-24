@@ -172,6 +172,16 @@ Shared behaviour:
 
 Pages publishes through a GitHub Actions workflow that uploads only `index.html`, `css/` and `js/` (an allowlist). `docs/`, the tests and `serve.mjs` stay out of the published site. (User decision, 2026-12-17.)
 
+## Changes since v1
+
+**2026-12-24, everyday actions.** These replace the matching lines above.
+
+- **Drafts:** unsent text is kept per chat in localStorage (`practice-chat:drafts`) and marked in the chat list. Drafts aren't part of a backup.
+- **Sender switching:** in a direct chat one tap on the chip swaps between Me and the other person. In a group, a row of faces above the box replaces the chip. Returning to Me after each send stays the default; an optional **Stay** lock keeps the sender until you switch back or open another chat.
+- **Message actions:** a menu with Copy, Edit, Change sender and Delete. It opens on a long press (touch), a right-click (mouse), the ⌄ button or the keyboard. A plain tap does nothing. Actions are listed once, in `ACTIONS` in `js/ui/message-actions.js`.
+- **Back on phones:** menus, dialogs, the emoji picker, an inline edit and the open chat each take one history entry (`js/ui/back.js`), so Back closes the topmost one.
+- **Phone chat list:** People and Settings are only in the bottom bar, New is a round button at the bottom right, and the last chat isn't highlighted.
+
 ## Left to the builder
 
 - Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.
