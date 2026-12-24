@@ -33,10 +33,14 @@ function loadRecent() {
   try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.filter((c) => BY_CHAR.has(c)) : []; }
   catch { return []; }
 }
-function pushRecent(char) {
+/** Note that an emoji was used, for the Recent row and the quick row. */
+export function pushRecent(char) {
   const next = [char, ...loadRecent().filter((c) => c !== char)].slice(0, RECENT_MAX);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* storage full or blocked: recents are optional */ }
 }
+
+/** The emoji to offer in one tap: the latest used, topped up with popular ones. */
+export const quickEmoji = (n = 5) => [...new Set([...loadRecent(), ...POPULAR])].slice(0, n);
 
 /** Emoji whose name or keywords match q, best matches first. */
 export function searchEmoji(q, limit = 48) {
@@ -60,12 +64,12 @@ export function searchEmoji(q, limit = 48) {
 let uid = 0;
 
 /**
- * createEmojiPicker({ onPick(char), onClose() }) →
+ * createEmojiPicker({ onPick(char), onClose(), keepOpen(target)? }) → (keepOpen: presses outside that don't close it)
  * { el, isOpen, mode, openBrowse(), openColon(query), close(), move(dx, dy), pickActive(), hasResults }
  * Browse mode has its own search box and stays open after a pick.
  * Colon mode is driven from the message box: it filters by what follows ":".
  */
-export function createEmojiPicker({ onPick, onClose }) {
+export function createEmojiPicker({ onPick, onClose, keepOpen = (t) => !!t.closest('.emo-btn') }) {
   const id = `ep${++uid}`;
   let mode = null; // null | 'browse' | 'colon'
   let results = [];
@@ -163,7 +167,7 @@ export function createEmojiPicker({ onPick, onClose }) {
   let outside = null;
   function listenOutside(on) {
     if (on && !outside) {
-      outside = (e) => { if (!el.contains(e.target) && !e.target.closest?.('.emo-btn, .plus-btn')) api.close(); };
+      outside = (e) => { if (!el.contains(e.target) && !(e.target instanceof Element && keepOpen(e.target))) api.close(); };
       document.addEventListener('pointerdown', outside, true);
     } else if (!on && outside) {
       document.removeEventListener('pointerdown', outside, true);
