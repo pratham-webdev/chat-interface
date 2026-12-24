@@ -11,6 +11,7 @@ import { initRail } from './ui/rail.js';
 import { initSidebar } from './ui/sidebar.js';
 import { initChat } from './ui/chat.js';
 import { trackViewport } from './ui/viewport.js';
+import { dropUndo } from './ui/undo.js';
 
 const WIDE = '(min-width: 720px)';
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
@@ -131,9 +132,20 @@ function createActions(repo, store) {
       });
     },
     async deleteMessage(id) {
-      const { conversation } = await repo.deleteMessage(id);
+      const { message, conversation } = await repo.deleteMessage(id);
       set((s) => {
         s.messages = s.messages.filter((m) => m.id !== id);
+        s.conversations = replaceConv(s.conversations, conversation);
+      });
+      return message;
+    },
+    async restoreMessage(deleted) {
+      const { message, conversation } = await repo.restoreMessage(deleted);
+      set((s) => {
+        if (s.activeId === conversation.id) {
+          s.messages = [...s.messages.filter((m) => m.id !== message.id), message]
+            .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+        }
         s.conversations = replaceConv(s.conversations, conversation);
       });
     },
@@ -203,6 +215,7 @@ function createActions(repo, store) {
       let data;
       try { data = JSON.parse(await file.text()); } catch { throw Object.assign(new Error('Not JSON'), { code: 'INVALID_IMPORT' }); }
       const counts = await repo.importAll(data);
+      dropUndo();
       await repo.ensureMe();
       const [people, conversations] = await Promise.all([repo.listPeople(), repo.listConversations()]);
       openSeq++;

@@ -286,7 +286,16 @@ export function createRepo(db) {
       const m = await mustGet(msgs, id);
       await req(msgs.delete(id));
       const c = await mustGet(t.objectStore('conversations'), m.conversationId);
-      return { conversation: await refreshLast(t, c) };
+      return { message: m, conversation: await refreshLast(t, c) };
+    });
+  }
+
+  /** Put a deleted message back exactly as it was: same id, time and place in the chat. */
+  function restoreMessage(message) {
+    return tx(db, ['conversations', 'messages'], 'readwrite', async (t) => {
+      const c = await mustGet(t.objectStore('conversations'), message.conversationId);
+      await req(t.objectStore('messages').put(message));
+      return { message, conversation: await refreshLast(t, c) };
     });
   }
 
@@ -322,7 +331,7 @@ export function createRepo(db) {
   return {
     ensureMe, listPeople, createPerson, updatePerson, softDeletePerson,
     listConversations, openDirect, createGroup, updateGroup, deleteConversation, markOpened,
-    listMessages, searchMessages, sendMessage, editMessage, changeSender, deleteMessage,
+    listMessages, searchMessages, sendMessage, editMessage, changeSender, deleteMessage, restoreMessage,
     exportAll, importAll, wipe,
   };
 }

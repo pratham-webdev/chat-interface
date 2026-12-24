@@ -181,6 +181,24 @@ test('deleting latest message recomputes lastMessage', async () => {
   assert(!conversation.lastMessage, 'cleared when no messages remain');
 });
 
+test('restoring a deleted message puts it back exactly', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  for (const t of ['one', 'two', 'three']) await r.sendMessage(c.id, ME, t);
+  const before = JSON.stringify(await r.listMessages(c.id));
+  const [, two, three] = await r.listMessages(c.id);
+  const d2 = await r.deleteMessage(two.id);
+  const d3 = await r.deleteMessage(three.id);
+  eq(d3.conversation.lastMessage.text, 'one');
+  const { conversation } = await r.restoreMessage(d3.message);
+  eq(conversation.lastMessage.text, 'three', 'preview restored');
+  await r.restoreMessage(d2.message);
+  eq(JSON.stringify(await r.listMessages(c.id)), before, 'same messages, same order');
+  await r.deleteConversation(c.id);
+  await rejects(r.restoreMessage(d2.message), 'NOT_FOUND');
+});
+
 test('soft-deleted person cannot send; old messages stay', async () => {
   const r = await fresh();
   const [a, b, x] = await people(r, 'A', 'B', 'X');

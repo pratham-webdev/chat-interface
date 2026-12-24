@@ -4,8 +4,8 @@ import { openPopover } from './popover.js';
 import { ME } from '../repo.js';
 import { activeMembers, isReadOnly } from './model.js';
 import { focusMessage, setTabStop } from './messages.js';
-import { confirmDialog } from './dialogs.js';
 import { toastError } from './toast.js';
+import { offerUndo, undoNow } from './undo.js';
 
 export function attachMessageActions(app, list, repaint) {
   const { store, actions } = app;
@@ -33,10 +33,7 @@ export function attachMessageActions(app, list, repaint) {
     const save = async () => {
       const value = ta.value;
       if (!value.trim()) {
-        if (await confirmDialog({ title: 'Delete this message?', message: 'You cleared the text. Delete the message instead? This can’t be undone.', confirm: 'Delete', danger: true })) {
-          const i = indexOf(m.id);
-          try { await actions.deleteMessage(m.id); restoreFocus(m.id, i); } catch (e) { toastError(e); }
-        } else ta.focus();
+        remove(node); // cleared text means delete; Undo brings the original back
         return;
       }
       if (value === m.text) { cancel(); return; }
@@ -83,11 +80,15 @@ export function attachMessageActions(app, list, repaint) {
   async function remove(node) {
     const m = msgOf(node.dataset.id);
     if (!m) return;
-    const preview = m.text.length > 120 ? `${m.text.slice(0, 120)}…` : m.text;
-    const ok = await confirmDialog({ title: 'Delete message?', message: [h('q', { class: 'quote' }, preview), h('br'), 'This can’t be undone.'], confirm: 'Delete', danger: true });
-    if (!ok) { focusMessage(list, byId(m.id)); return; }
     const i = indexOf(m.id);
-    try { await actions.deleteMessage(m.id); restoreFocus(m.id, i); } catch (e) { toastError(e); }
+    try {
+      const deleted = await actions.deleteMessage(m.id);
+      restoreFocus(m.id, i);
+      offerUndo('Message deleted', async () => {
+        await actions.restoreMessage(deleted);
+        if (store.getState().activeId === deleted.conversationId) restoreFocus(deleted.id, i);
+      }, toastError);
+    } catch (e) { toastError(e); }
   }
 
   function menu(node, anchor) {
@@ -147,6 +148,8 @@ export function attachMessageActions(app, list, repaint) {
     } else if (onRow && e.key === 'Delete') {
       e.preventDefault();
       remove(node);
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+      if (undoNow()) e.preventDefault();
     } else if (onRow && (e.key === 'e' || e.key === 'E')) {
       e.preventDefault();
       startEdit(node);

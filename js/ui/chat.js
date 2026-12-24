@@ -81,10 +81,13 @@ export function initChat(app) {
     const el = refs.msgs;
     const fresh = refs.count < 0;
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
-    const grew = !fresh && s.messages.length > refs.count;
+    // Only a new message at the end scrolls down; a restored one further up doesn't.
+    const lastId = s.messages[s.messages.length - 1]?.id;
+    const grew = !fresh && s.messages.length > refs.count && lastId !== refs.lastId;
     const top = el.scrollTop;
     renderMessages(refs.inner, { messages: s.messages, people: s.people, conv, style: s.settings.chatStyle });
     refs.count = s.messages.length;
+    refs.lastId = lastId;
     if (!keepScroll && (fresh || grew || nearBottom)) el.scrollTop = el.scrollHeight;
     else el.scrollTop = top;
     markFound(s);

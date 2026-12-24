@@ -34,7 +34,7 @@ Every visitor gets their own empty app; nobody can see anyone else's chats.
 | `:` then a name (e.g. `:smile`) | Search emoji; ↑/↓ to choose, Enter or Tab to insert, Esc to close |
 | Esc | Close a menu or dialog, cancel an edit |
 | Tab into the messages, then ↑ / ↓ / Home / End | Move between messages |
-| Enter on a focused message | Open its actions (E edits, Delete deletes) |
+| Enter on a focused message | Open its actions (E edits, Delete deletes, Ctrl/⌘+Z undoes a delete while Undo is showing) |
 
 ## Search
 
@@ -66,6 +66,7 @@ Manual, before a release:
 - [ ] Emoji: the button opens the picker (search, categories, recents); `:name` in the message box suggests emoji.
 - [ ] Search: a word from an old message lists it under Messages; choosing it scrolls to it and highlights the word. On a phone, Back returns to the results.
 - [ ] A link opens in a new tab, and tapping it on a phone doesn't open the message menu.
+- [ ] Deleting a message happens at once; Undo puts it back in the same place. Deleting several in a row offers one Undo for all of them.
 - [ ] A 300-character unbroken word wraps.
 - [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
 - [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.

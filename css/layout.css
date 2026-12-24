@@ -108,7 +108,6 @@ kbd { font: 11px var(--mono); background: var(--panel-2); border: 1px solid var(
 .edit-box .edit-ta { min-height: 44px; font-size: 15px; resize: none; background: var(--panel); }
 .edit-x { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex-wrap: wrap; font-size: 12.5px; }
 .edit-x .muted { margin-right: auto; }
-q.quote { display: block; margin: 4px 0 2px; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--panel-2); border-radius: 0 8px 8px 0; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; quotes: none; }
 
 /* Emoji picker */
 .emo-btn { flex: none; display: grid; place-items: center; color: var(--ink-2); border-radius: 999px; }
