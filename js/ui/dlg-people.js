@@ -42,10 +42,11 @@ export function openPeople(app) {
     const people = [...s.people.values()].filter((p) => !p.deletedAt)
       .sort((a, b) => (b.isMe ? 1 : 0) - (a.isMe ? 1 : 0) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
     const rows = people.map((p) => h('div', { class: 'prow' },
-      avatarEl(p, 'm'),
-      h('div', { class: 'prow-m' },
-        h('div', { class: 'prow-n' }, p.name, p.isMe ? h('span', { class: 'muted' }, ' (you)') : null),
-        p.about ? h('div', { class: 'prow-a' }, p.about) : null),
+      h('button', { class: 'prow-o', type: 'button', title: p.isMe ? 'Edit your profile' : `About ${p.name}`, onclick: () => (p.isMe ? openPersonForm(app, p) : about(p)) },
+        avatarEl(p, 'm'),
+        h('span', { class: 'prow-m' },
+          h('span', { class: 'prow-n' }, p.name, p.isMe ? h('span', { class: 'muted' }, ' (you)') : null),
+          p.about ? h('span', { class: 'prow-a' }, p.about) : null)),
       h('div', { class: 'prow-x' },
         p.isMe ? null : h('button', { class: 'icon-btn', type: 'button', title: `Message ${p.name}`, 'aria-label': `Message ${p.name}`, onclick: () => message(p) }, icon('chat', 18)),
         h('button', { class: 'icon-btn', type: 'button', title: 'Edit', 'aria-label': `Edit ${p.name}`, onclick: () => openPersonForm(app, p) }, icon('pen', 18)),
@@ -54,6 +55,7 @@ export function openPeople(app) {
   };
 
   let dialogApi;
+  function about(p) { dialogApi?.close(); actions.openInfo({ personId: p.id }); }
   async function message(p) {
     try { await actions.startDirect(p.id); dialogApi?.close(); } catch (e) { toastError(e); }
   }

@@ -9,7 +9,6 @@ import { openPopover, closePopover } from './popover.js';
 import { attachPress } from './press.js';
 import { toast, toastError } from './toast.js';
 import { toggleArchive } from './archive.js';
-import { openChatDetails } from './dlg-group.js';
 import { ME } from '../repo.js';
 import { convDisplay, personOf, firstName, isYourTurn, MEDIA_ICON, MEDIA_LABEL } from './model.js';
 import { shortTime, fullTime } from '../util/time.js';
@@ -74,7 +73,7 @@ export function initSidebar(app) {
         await togglePin(conv);
       } },
       { label: conv.archivedAt ? 'Unarchive' : 'Archive', icon: conv.archivedAt ? 'unarchive' : 'archive', onSelect: () => toggleArchive(app, conv) },
-      { label: 'Chat details', icon: 'dots', onSelect: () => openChatDetails(app, conv.id) },
+      { label: 'Chat details', icon: 'info', onSelect: () => actions.openInfo({ convId: conv.id }) },
     ].filter(Boolean), { title: convDisplay(conv, store.getState().people).name, at });
   }
   attachPress(root, { find: (e) => e.target.closest?.('.cv, .it[data-id]'), open: chatMenu, swipe: {

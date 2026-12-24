@@ -67,4 +67,4 @@ html[data-text="largest"] { --text-scale: 1.3; }
 :root[data-pure][data-style="chat"] .composer { border-top: 1px solid var(--line); }
 :root[data-pure][data-style="chat"] .composer textarea.in { background: var(--panel-2); }
 :root[data-pure][data-pure][data-style="workspace"] { --side-bg: light-dark(#1e3d47, #000000); --rail-bg: light-dark(#17313a, #000000); }
-:root[data-pure][data-style="workspace"] :is(#chat, #thread) { box-shadow: 0 0 0 1px light-dark(transparent, var(--line)); }
+:root[data-pure][data-style="workspace"] :is(#chat, #thread, #info) { box-shadow: 0 0 0 1px light-dark(transparent, var(--line)); }

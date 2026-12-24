@@ -40,6 +40,9 @@ function lift() {
   host.style.setProperty('--lift', `${below}px`);
 }
 
+/** What is at the bottom of the screen has changed. */
+export function placeToasts() { if (host) lift(); }
+
 // One notice at a time. A new one takes the place of whatever is showing. An error or an offer such as Undo
 // that gets covered comes back afterwards, with its full time; a plain notice doesn't.
 const stack = [];

@@ -7,6 +7,7 @@ import { duration } from '../js/util/time.js';
 import { dayKey, keyOf, firstByDay, monthWeeks, firstWeekday } from '../js/util/days.js';
 import { findMatches } from '../js/ui/find-bar.js';
 import { getPlace, setPlace } from '../js/places.js';
+import { sharedIn } from '../js/util/shared.js';
 import { BACKGROUNDS } from '../js/util/backgrounds.js';
 import { PALETTE } from '../js/util/avatar.js';
 import { sanitize } from '../js/settings.js';
@@ -752,6 +753,20 @@ test('places: kept per chat, and forgotten at the bottom', () => {
   } finally {
     if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
   }
+});
+
+test('shared: photos, voice messages and links, newest first, threads included', () => {
+  const list = [
+    { id: '1', text: 'see https://example.com/a and *www.example.org*' },
+    { id: '2', text: 'look', media: { kind: 'photo' } },
+    { id: '3', text: '', media: { kind: 'voice' }, threadId: '1' },
+    { id: '4', text: 'again https://example.com/a. `https://code.example` me@example.com', threadId: '1' },
+    { id: '5', text: 'https://example.com/caption', media: { kind: 'photo' } },
+  ];
+  const { photos, voices, links } = sharedIn(list);
+  eq(photos.map((m) => m.id).join(), '5,2');
+  eq(voices.map((m) => m.id).join(), '3');
+  eq(links.map((l) => `${l.href}@${l.message.id}`).join(' '), 'https://example.com/caption@5 https://example.com/a@4 https://www.example.org/@1');
 });
 
 test('direct chat with a deleted person is read-only', async () => {
