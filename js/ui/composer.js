@@ -8,6 +8,7 @@ import { getDraft } from '../drafts.js';
 import { toastError } from './toast.js';
 import { openChatDetails } from './dlg-group.js';
 import { createEmojiPicker } from './emoji.js';
+import { quoteText } from './messages.js';
 
 const clip = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -80,7 +81,8 @@ export function createComposer(app, { convId }) {
   });
   function keepFocusIfTyping(e) { if (document.activeElement === ta && !touch.matches) e.preventDefault(); }
 
-  const el = h('div', { class: 'composer' }, picker.el, box);
+  const quoting = h('div', { class: 'rbar', hidden: true });
+  const el = h('div', { class: 'composer' }, picker.el, quoting, box);
 
   const autosize = () => {
     ta.style.height = 'auto';
@@ -142,6 +144,7 @@ export function createComposer(app, { convId }) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dismissedAt = colonStart; picker.close(); return; }
       if (picker.hasResults && !e.isComposing && picker.keyNav(e)) { e.preventDefault(); syncActive(); return; }
     }
+    if (e.key === 'Escape' && store.getState().replyTo) { e.preventDefault(); actions.setReply(null); return; }
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       actions.cycleSender(e.key === 'ArrowUp' ? -1 : 1);
@@ -167,7 +170,24 @@ export function createComposer(app, { convId }) {
   strip.addEventListener('pointerdown', keepFocusOnTap);
   strip.addEventListener('mousedown', keepFocusOnTap);
 
+  let shown = {};
+  function updateQuote(s, conv) {
+    const o = !isReadOnly(conv, s.people) && s.replyTo ? s.messages.find((m) => m.id === s.replyTo) : null;
+    if (shown.o === o && shown.people === s.people) return;
+    shown = { o, people: s.people };
+    quoting.hidden = !o;
+    if (!o) { mount(quoting); return; }
+    const p = personOf(s.people, o.senderId);
+    quoting.dataset.c = p.color;
+    mount(quoting, icon('reply', 18),
+      h('div', { class: 'rbar-m' },
+        h('span', { class: 'rq-n' }, `Replying to ${o.senderId === ME ? 'yourself' : p.name}`),
+        h('span', { class: 'rq-t' }, quoteText(o))),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancel reply', title: 'Cancel reply (Esc)', onclick: () => { actions.setReply(null); ta.focus(); } }, icon('x', 18)));
+  }
+
   function update(s, conv) {
+    updateQuote(s, conv);
     if (prev.conv === conv && prev.people === s.people && prev.senderId === s.senderId && prev.locked === s.senderLocked && prev.enter === s.settings.enterToSend) return;
     prev = { conv, people: s.people, senderId: s.senderId, locked: s.senderLocked, enter: s.settings.enterToSend };
 

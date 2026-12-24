@@ -1,9 +1,12 @@
 // Conversation list, plus matching messages while you search.
 // Chat style: title, search, filter chips, dense rows.
-// Workspace style: title, search, "Groups" and "Direct messages" sections.
+// Workspace style: title, search, "Pinned" (when there are any), "Groups" and "Direct messages" sections.
 import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
-import { openPopover } from './popover.js';
+import { openPopover, closePopover } from './popover.js';
+import { attachPress } from './press.js';
+import { toast, toastError } from './toast.js';
+import { openChatDetails } from './dlg-group.js';
 import { ME } from '../repo.js';
 import { convDisplay, personOf, firstName } from './model.js';
 import { shortTime, fullTime } from '../util/time.js';
@@ -46,6 +49,21 @@ export function initSidebar(app) {
     { label: 'New group', icon: 'group', onSelect: () => openNewGroup(app) },
     { label: 'New person', icon: 'plus', onSelect: () => openPersonForm(app) },
   ], { title: 'Start something' });
+
+  /** Press and hold, or right-click, a chat. */
+  function chatMenu(row, at) {
+    const conv = store.getState().conversations.find((c) => c.id === row.dataset.id);
+    if (!conv) return;
+    const pin = !conv.pinnedAt;
+    closePopover();
+    openPopover(row, [
+      { label: pin ? 'Pin to top' : 'Unpin', icon: pin ? 'pin' : 'unpin', onSelect: async () => {
+        try { await actions.setPinned(conv.id, pin); toast(pin ? 'Pinned to the top.' : 'Unpinned.'); } catch (e) { toastError(e); }
+      } },
+      { label: 'Chat details', icon: 'dots', onSelect: () => openChatDetails(app, conv.id) },
+    ], { title: convDisplay(conv, store.getState().people).name, at });
+  }
+  attachPress(root, { find: (e) => e.target.closest?.('.cv, .it[data-id]'), open: chatMenu });
 
   const search = () => h('label', { class: 'sb-search' },
     icon('search', 16),
@@ -105,7 +123,8 @@ export function initSidebar(app) {
     h('span', { class: 'cv-m' },
       h('span', { class: 'cv-t' },
         h('span', { class: 'cv-n' }, d.name, d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null),
-        h('span', { class: 'cv-tm' }, shortTime(conv.lastMessage?.createdAt ?? conv.updatedAt))),
+        h('span', { class: 'cv-tm' }, shortTime(conv.lastMessage?.createdAt ?? conv.updatedAt)),
+        conv.pinnedAt ? h('span', { class: 'cv-pin', title: 'Pinned' }, icon('pin', 14), h('span', { class: 'sr-only' }, 'Pinned')) : null),
       h('span', { class: 'cv-p' }, preview(conv, s.people, conv.id === s.activeId && s.view === 'chat' ? '' : s.drafts.get(conv.id)))));
   }
 
@@ -166,7 +185,7 @@ export function initSidebar(app) {
         onclick: () => { if (collapsed.has(key)) collapsed.delete(key); else collapsed.add(key); render(store.getState(), true); },
       }, icon('caret', 12), label),
       items,
-      open && !searching ? h('button', { class: 'it it-add', type: 'button', dataset: { fk: `add-${key}` }, onclick: onAdd }, h('span', { class: 'it-gl' }, icon('plus', 15)), h('span', { class: 'it-n' }, addLabel)) : null);
+      open && !searching && addLabel ? h('button', { class: 'it it-add', type: 'button', dataset: { fk: `add-${key}` }, onclick: onAdd }, h('span', { class: 'it-gl' }, icon('plus', 15)), h('span', { class: 'it-n' }, addLabel)) : null);
   }
 
   function render(s, force = false) {
@@ -182,12 +201,14 @@ export function initSidebar(app) {
     const settled = !q || s.found?.query === s.query.trim(); // don't say "nothing found" while still looking
 
     if (style === 'workspace') {
-      const groups = convs.filter((c) => c.type === 'group');
-      const directs = convs.filter((c) => c.type === 'direct');
+      const groups = convs.filter((c) => c.type === 'group' && !c.pinnedAt);
+      const directs = convs.filter((c) => c.type === 'direct' && !c.pinnedAt);
+      const pinned = convs.filter((c) => c.pinnedAt);
       const found = foundMessages(s, () => true);
       announce(s, convs.length, found.length);
       if (!s.conversations.length) { mount(list, empty(s)); return; }
       mount(list,
+        pinned.length ? section('pinned', 'Pinned', pinned.map((c) => wsItem(c, s))) : null,
         section('groups', 'Groups', groups.map((c) => wsItem(c, s)), 'New group', () => openNewGroup(app)),
         section('direct', 'Direct messages', directs.map((c) => wsItem(c, s)), 'New chat', () => openNewChat(app)),
         foundSection(s, found),

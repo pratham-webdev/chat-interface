@@ -20,7 +20,7 @@ export function closePopover() {
 
 /**
  * items: [{ label, onSelect, avatar?: entity, icon?: name, checked?, danger?, disabled? } | 'sep']
- * opts:  { title?, align?: 'start'|'end', at?: { x, y }, onClose? }  (at: open at a point, e.g. where you right-clicked)
+ * opts:  { title?, quick?: [{ char | icon, label, on?, onSelect }] (a row of emoji on top), align?: 'start'|'end', at?: { x, y }, onClose? }  (at: open at a point, e.g. where you right-clicked)
  */
 export function openPopover(anchor, items, opts = {}) {
   const wasSame = current?.anchor === anchor;
@@ -28,8 +28,14 @@ export function openPopover(anchor, items, opts = {}) {
   if (wasSame) return; // clicking the trigger again toggles it closed
 
   const buttons = [];
+  const quick = (opts.quick || []).map((it) => h('button', {
+    class: `pop-q${it.on ? ' on' : ''}`, role: 'menuitem', type: 'button', title: it.label, 'aria-label': it.label,
+    onclick: (e) => { e.stopPropagation(); closePopover(); it.onSelect(); },
+  }, it.char || icon(it.icon, 20)));
+  buttons.push(...quick);
   const el = h('div', { class: 'pop', role: 'menu', 'aria-label': opts.title || 'Menu' },
     opts.title ? h('div', { class: 'pop-h' }, opts.title) : null,
+    quick.length ? h('div', { class: 'pop-quick' }, quick) : null,
     items.map((it) => {
       if (it === 'sep') return h('div', { class: 'pop-sep', role: 'separator' });
       const b = h('button', {
@@ -64,11 +70,13 @@ export function openPopover(anchor, items, opts = {}) {
   const onDown = (e) => { if (!el.contains(e.target) && !anchor.contains(e.target)) closePopover(); };
   const onKey = (e) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePopover(); return; }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const sideways = (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && quick.includes(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || sideways) {
       e.preventDefault();
       const enabled = buttons.filter((b) => !b.disabled);
       const i = enabled.indexOf(document.activeElement);
-      const next = e.key === 'ArrowDown' ? (i + 1) % enabled.length : (i - 1 + enabled.length) % enabled.length;
+      const next = e.key === 'ArrowDown' && quick.includes(document.activeElement) ? quick.length % enabled.length
+        : e.key === 'ArrowDown' || e.key === 'ArrowRight' ? (i + 1) % enabled.length : (i - 1 + enabled.length) % enabled.length;
       enabled[next]?.focus();
     }
     if (e.key === 'Tab') closePopover();
@@ -93,6 +101,6 @@ export function openPopover(anchor, items, opts = {}) {
       removeEventListener('blur', onWin);
     },
   };
-  (buttons.find((b) => b.classList.contains('on') && !b.disabled) || buttons.find((b) => !b.disabled))?.focus({ preventScroll: true });
+  (buttons.find((b) => b.classList.contains('on') && !b.disabled) || buttons.find((b) => !b.disabled && !quick.includes(b)))?.focus({ preventScroll: true });
   return el;
 }

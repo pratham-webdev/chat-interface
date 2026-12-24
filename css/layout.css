@@ -207,3 +207,41 @@ kbd { font: 11px var(--mono); background: var(--panel-2); border: 1px solid var(
   .msg:not(.editing) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .msg.pressing { opacity: .82; transition: opacity .3s; }
 }
+
+/* Replies: the quote above a message, and the bar above the message box */
+.rq { display: block; width: 100%; text-align: left; border-left: 3px solid var(--a, var(--line)); border-radius: 6px; padding: 4px 10px 5px; margin: 2px 0 4px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-size: 13.5px; line-height: 1.4; }
+button.rq:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.rq.gone { color: var(--ink-3); font-style: italic; }
+.rq-n { display: block; font-weight: 650; font-size: 13px; color: var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rq-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--ink-2); }
+.rbar { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 4px 4px 4px 12px; border-left: 4px solid var(--a); border-radius: 10px; background: var(--panel); font-size: 13.5px; }
+.rbar > svg { color: var(--ink-3); }
+.rbar-m { flex: 1; }
+.rbar .rq-t { -webkit-line-clamp: 1; }
+
+/* Reactions */
+.rx { display: flex; flex-wrap: wrap; gap: 4px; }
+.rx-i { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 8px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+.rx-i:hover { border-color: var(--ink-3); }
+.rx-e { font: 15px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.pop-quick { display: flex; justify-content: space-between; gap: 2px; padding: 2px 4px 6px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.pop-q { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--ink-2); font: 24px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.pop-q:hover, .pop-q:focus-visible { background: var(--panel-2); }
+.pop-q:focus-visible { outline-offset: -2px; }
+.pop-q.on { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.pop:has(.pop-quick) { max-width: calc(100vw - 16px); }
+.dlg .emoji-panel { position: static; width: auto; height: min(380px, 56dvh); margin: 0 -10px 12px; border: 0; box-shadow: none; }
+
+/* Swipe right to reply */
+.msg.swiping { translate: var(--swipe, 0) 0; }
+.msg:not(.swiping) { transition: translate .16s ease-out; }
+.msg.swiping::after {
+  content: "↩"; position: absolute; left: -40px; top: 50%; translate: 0 -50%; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--panel); color: var(--ink-3); box-shadow: var(--shadow-s); font-size: 16px;
+}
+.msg.swipe-ready::after { background: var(--accent); color: var(--accent-ink); }
+@media (hover: none) {
+  .msg:not(.editing) { touch-action: pan-y pinch-zoom; } /* sideways is ours, for swipe to reply */
+  .cv, .it { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .cv.pressing, .it.pressing { opacity: .7; transition: opacity .3s; }
+}

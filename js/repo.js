@@ -13,6 +13,10 @@ const err = (code, message) => Object.assign(new Error(message || code), { code 
 const uid = () => crypto.randomUUID();
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isStr = (v) => typeof v === 'string';
+const isEmoji = (v) => isStr(v) && v.length > 0 && v.length <= 32 && !/[\s\p{L}<>]/u.test(v);
+
+/** Chat list order: pinned first (latest pin on top), then by latest activity. */
+export const byListOrder = (a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0) || b.updatedAt - a.updatedAt;
 
 function cleanName(name) {
   const s = String(name ?? '').replace(/\s+/g, ' ').trim();
@@ -140,7 +144,7 @@ export function createRepo(db) {
 
   async function listConversations() {
     const all = await getAll('conversations');
-    return all.sort((a, b) => b.updatedAt - a.updatedAt);
+    return all.sort(byListOrder);
   }
 
   function openDirect(personId) {
@@ -204,6 +208,17 @@ export function createRepo(db) {
     });
   }
 
+  function setPinned(id, pinned) {
+    return tx(db, ['conversations'], 'readwrite', async (t) => {
+      const s = t.objectStore('conversations');
+      const c = await mustGet(s, id);
+      if (pinned) c.pinnedAt ??= Date.now();
+      else delete c.pinnedAt;
+      await req(s.put(c));
+      return c;
+    });
+  }
+
   function markOpened(id) {
     return tx(db, ['conversations'], 'readwrite', async (t) => {
       const s = t.objectStore('conversations');
@@ -229,7 +244,8 @@ export function createRepo(db) {
     return all.filter((m) => re.test(plainText(m.text))).sort((a, b) => b.createdAt - a.createdAt);
   }
 
-  function sendMessage(convId, senderId, text) {
+  /** replyTo: id of the message this one answers. Dropped if that message has gone. */
+  function sendMessage(convId, senderId, text, { replyTo } = {}) {
     let clean;
     try { clean = cleanText(text); } catch (e) { return Promise.reject(e); }
     return tx(db, ['people', 'conversations', 'messages'], 'readwrite', async (t) => {
@@ -240,6 +256,7 @@ export function createRepo(db) {
       // Strictly increasing timestamps keep the order stable even for two sends in the same millisecond.
       const createdAt = Math.min(MAX_TS, Math.max(Date.now(), (c.lastMessage?.createdAt ?? 0) + 1));
       const m = { id: uid(), conversationId: convId, senderId, text: clean, createdAt };
+      if (replyTo && (await req(t.objectStore('messages').get(replyTo)))?.conversationId === convId) m.replyTo = replyTo;
       await req(t.objectStore('messages').add(m));
       c.lastMessage = summary(m);
       c.updatedAt = createdAt;
@@ -277,6 +294,31 @@ export function createRepo(db) {
         await req(msgs.put(m));
       }
       return { message: m, conversation: await refreshLast(t, c) };
+    });
+  }
+
+  /** Add someone's reaction, or take it back if it's already there. single: it replaces their other reactions. */
+  function toggleReaction(id, personId, emoji, { single = false } = {}) {
+    if (!isEmoji(emoji)) return Promise.reject(err('BAD_REACTION', 'Not an emoji'));
+    return tx(db, ['people', 'conversations', 'messages'], 'readwrite', async (t) => {
+      const msgs = t.objectStore('messages');
+      const m = await mustGet(msgs, id);
+      const c = await mustGet(t.objectStore('conversations'), m.conversationId);
+      await assertWritable(t, c);
+      await activeSender(t, c, personId);
+      const list = (m.reactions ?? []).map((r) => ({ emoji: r.emoji, by: [...r.by] }));
+      const had = list.find((r) => r.emoji === emoji)?.by.includes(personId);
+      for (const r of list) if (r.emoji === emoji || single) r.by = r.by.filter((p) => p !== personId);
+      if (!had) {
+        const same = list.find((r) => r.emoji === emoji);
+        if (same) same.by.push(personId);
+        else list.push({ emoji, by: [personId] });
+      }
+      const next = list.filter((r) => r.by.length);
+      if (next.length) m.reactions = next;
+      else delete m.reactions;
+      await req(msgs.put(m));
+      return { message: m };
     });
   }
 
@@ -330,8 +372,8 @@ export function createRepo(db) {
 
   return {
     ensureMe, listPeople, createPerson, updatePerson, softDeletePerson,
-    listConversations, openDirect, createGroup, updateGroup, deleteConversation, markOpened,
-    listMessages, searchMessages, sendMessage, editMessage, changeSender, deleteMessage, restoreMessage,
+    listConversations, openDirect, createGroup, updateGroup, deleteConversation, setPinned, markOpened,
+    listMessages, searchMessages, sendMessage, editMessage, changeSender, toggleReaction, deleteMessage, restoreMessage,
     exportAll, importAll, wipe,
   };
 }
@@ -384,6 +426,8 @@ export function validateImport(data) {
     if (c.type === 'group') { rec.name = cleanName(c.name); rec.color = cleanColor(c.color, c.id); }
     const lastOpenedAt = ts(c.lastOpenedAt, undefined, 'chat');
     if (lastOpenedAt !== undefined) rec.lastOpenedAt = lastOpenedAt;
+    const pinnedAt = ts(c.pinnedAt, undefined, 'chat');
+    if (pinnedAt !== undefined) rec.pinnedAt = pinnedAt;
     convs.set(c.id, rec);
   }
   const directWith = new Set();
@@ -407,8 +451,20 @@ export function validateImport(data) {
     if (Number.isNaN(rec.createdAt)) throw bad('message without a time');
     const editedAt = ts(m.editedAt, undefined, 'message');
     if (editedAt !== undefined) rec.editedAt = editedAt;
+    if (isStr(m.replyTo) && m.replyTo && m.replyTo !== m.id) rec.replyTo = m.replyTo;
+    if (Array.isArray(m.reactions)) {
+      const seen = new Set();
+      const reactions = m.reactions
+        .filter((r) => r && isEmoji(r.emoji) && Array.isArray(r.by) && !seen.has(r.emoji) && seen.add(r.emoji))
+        .map((r) => ({ emoji: r.emoji, by: [...new Set(r.by)].filter((id) => people.has(id)) }))
+        .filter((r) => r.by.length);
+      if (reactions.length) rec.reactions = reactions;
+    }
     messages.push(rec);
   }
+  // A reply may outlive its original, but it can't answer a message in another chat.
+  const chatOf = new Map(messages.map((m) => [m.id, m.conversationId]));
+  for (const m of messages) if (m.replyTo && (chatOf.get(m.replyTo) ?? m.conversationId) !== m.conversationId) delete m.replyTo;
   // Recompute each chat's preview from its messages rather than trusting the file.
   for (const m of messages) {
     const c = convs.get(m.conversationId);

@@ -12,6 +12,7 @@ const MESSAGES = {
   CANNOT_DELETE_ME: "You can't delete yourself.",
   NOT_FOUND: 'That no longer exists. It may have been deleted.',
   NOT_A_GROUP: 'Only groups can be edited.',
+  BAD_REACTION: 'That isn’t an emoji.',
   READ_ONLY: 'This chat is read-only because the other person was deleted.',
   QuotaExceededError: 'Your browser is out of storage space for this site.',
 };
