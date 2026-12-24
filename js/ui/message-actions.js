@@ -236,7 +236,7 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
       return node && list.contains(node) && !node.classList.contains('editing') ? node : null;
     },
     open: (node, at) => { if (at) menu(node, node.querySelector('.b') || node, at); }, // the keyboard has its own handler below
-    swipe: { can: () => !readOnly() && !inThread, run: reply },
+    swipe: { can: (node, dir) => dir === 'right' && !readOnly() && !inThread, run: reply },
   });
 
   // Keep the roving Tab stop on whichever message last had focus.

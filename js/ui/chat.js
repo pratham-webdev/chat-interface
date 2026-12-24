@@ -1,6 +1,8 @@
 // The chat pane: empty state, header, message list and composer.
 import { h, mount, avatarEl, refocus } from './dom.js';
 import { icon } from './icons.js';
+import { art } from './art.js';
+import { toastError } from './toast.js';
 import { ME } from '../repo.js';
 import { convDisplay, memberNames, personOf } from './model.js';
 import { renderMessages, chatMessages, highlightText, flash } from './messages.js';
@@ -24,14 +26,15 @@ export function initChat(app) {
     const s = store.getState();
     const hasChats = s.conversations.length > 0;
     return h('div', { class: 'chat-empty' },
-      h('div', { class: 'ce-art', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')),
+      art('chats'),
       h('h2', null, hasChats ? 'Pick a chat' : 'Practise a conversation'),
       h('p', null, hasChats
         ? 'Choose a chat on the left, or start a new one.'
         : 'Create a pretend person or a group, then write the conversation. Most of the time you type as yourself; switch to write their replies too.'),
       h('div', { class: 'btn-row' },
         h('button', { class: 'btn primary', type: 'button', onclick: () => openNewChat(app) }, icon('person', 18), 'New chat'),
-        h('button', { class: 'btn', type: 'button', onclick: () => openNewGroup(app) }, icon('group', 18), 'New group')));
+        h('button', { class: 'btn', type: 'button', onclick: () => openNewGroup(app) }, icon('group', 18), 'New group')),
+      hasChats ? null : h('button', { class: 'link', type: 'button', onclick: () => actions.startSample().catch(toastError) }, 'Try a sample conversation'));
   }
 
   function header(conv, s) {

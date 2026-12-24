@@ -4,6 +4,7 @@ import { tx, req, STORES } from './db.js';
 import { PALETTE, defaultColor } from './util/avatar.js';
 import { matcher } from './util/find.js';
 import { plainText } from './util/format.js';
+import { SAMPLE } from './util/sample.js';
 import { toBase64, fromBase64 } from './util/base64.js';
 
 export const ME = 'me';
@@ -252,6 +253,41 @@ export function createRepo(db) {
     });
   }
 
+  /** Archived chats leave the main list and lose their pin. pinnedAt: puts the pin back when undoing that. */
+  function setArchived(id, archived, { pinnedAt } = {}) {
+    return tx(db, ['conversations'], 'readwrite', async (t) => {
+      const s = t.objectStore('conversations');
+      const c = await mustGet(s, id);
+      if (archived) { c.archivedAt ??= Date.now(); delete c.pinnedAt; }
+      else { delete c.archivedAt; if (isNum(pinnedAt)) c.pinnedAt = pinnedAt; }
+      await req(s.put(c));
+      return c;
+    });
+  }
+
+  /** A pretend person with a short conversation, to look around in. All of it is created, or none. */
+  function createSample() {
+    return tx(db, ['people', 'conversations', 'messages'], 'readwrite', async (t) => {
+      const now = Date.now();
+      const first = now - SAMPLE.messages[0].ago * 60_000;
+      const p = { id: uid(), ...SAMPLE.person, isMe: false, createdAt: first };
+      const c = { id: uid(), type: 'direct', memberIds: [ME, p.id], createdAt: first, updatedAt: now, lastOpenedAt: now };
+      const messages = [];
+      for (const { from, ago, text, re, react } of SAMPLE.messages) {
+        const m = { id: uid(), conversationId: c.id, senderId: from === 'me' ? ME : p.id, text, createdAt: now - ago * 60_000 };
+        if (re !== undefined) m.replyTo = messages[re].id;
+        if (react) m.reactions = [{ emoji: react, by: [from === 'me' ? p.id : ME] }];
+        messages.push(m);
+        await req(t.objectStore('messages').add(m));
+      }
+      c.lastMessage = summary(messages[messages.length - 1]);
+      c.updatedAt = c.lastMessage.createdAt;
+      await req(t.objectStore('people').add(p));
+      await req(t.objectStore('conversations').add(c));
+      return { person: p, conversation: c };
+    });
+  }
+
   function markOpened(id) {
     return tx(db, ['conversations'], 'readwrite', async (t) => {
       const s = t.objectStore('conversations');
@@ -326,6 +362,7 @@ export function createRepo(db) {
         messages.push(m);
         c.lastMessage = summary(m);
         c.updatedAt = createdAt;
+        delete c.archivedAt; // writing in an archived chat brings it back
         c.lastOpenedAt = createdAt; // you're in the chat when you send, so it isn't "new activity"
       }
       await req(convs.put(c));
@@ -451,7 +488,7 @@ export function createRepo(db) {
 
   return {
     ensureMe, listPeople, createPerson, updatePerson, softDeletePerson,
-    listConversations, openDirect, createGroup, updateGroup, deleteConversation, setPinned, markOpened,
+    listConversations, openDirect, createGroup, updateGroup, deleteConversation, setPinned, setArchived, createSample, markOpened,
     listMessages, searchMessages, sendMessage, sendMessages, getMedia, editMessage, changeSender, toggleReaction, deleteMessage, restoreMessage,
     exportAll, importAll, wipe,
   };
@@ -507,7 +544,9 @@ export function validateImport(data) {
     const lastOpenedAt = ts(c.lastOpenedAt, undefined, 'chat');
     if (lastOpenedAt !== undefined) rec.lastOpenedAt = lastOpenedAt;
     const pinnedAt = ts(c.pinnedAt, undefined, 'chat');
-    if (pinnedAt !== undefined) rec.pinnedAt = pinnedAt;
+    const archivedAt = ts(c.archivedAt, undefined, 'chat');
+    if (archivedAt !== undefined) rec.archivedAt = archivedAt;
+    else if (pinnedAt !== undefined) rec.pinnedAt = pinnedAt;
     convs.set(c.id, rec);
   }
   const directWith = new Set();
