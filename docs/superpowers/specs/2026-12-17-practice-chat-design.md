@@ -27,7 +27,7 @@ messenger, without real people on the other end.
 
 - No networking, accounts, sync or multi-device support.
 - No AI or scripted auto-replies. The user writes both sides.
-- No attachments, voice, reactions or threads in v1. (Reactions came later; see *Changes since v1*.)
+- No attachments, voice, reactions or threads in v1. (Reactions, threads and photos came later; see *Changes since v1*.)
 - No notifications or unread badges. With a single author they add nothing.
 
 ## Anti-goals (failure even if it "works")
@@ -213,6 +213,15 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - If the first message is deleted, its thread stays, under "Original message deleted".
 - Thread replies count as the chat's latest activity (preview, order, your turn). A search result inside a thread opens the thread.
 - Backups: optional field, version still 1. A `threadId` pointing into another chat or another thread is dropped on import, which leaves an ordinary message.
+
+**2026-12-24, photos.**
+
+- **Sending:** the photo button, pasting, or dropping on the chat. On touch the button offers the library or the camera. Up to 10 wait above the message box; each becomes its own message, sent together in one transaction. The text goes with the first as its caption, and so does the reply quote.
+- **Preparing** (`js/util/photo.js`): photos are redrawn at up to 1600px on the long side, which also removes hidden details such as location. JPEG, or PNG while that stays under 700 KB. GIFs are kept as they are, up to 8 MB. Nothing is uploaded.
+- **Data:** database version 2 adds a `media` store, `{ id, type, data: ArrayBuffer }`, keyed by the message's id. The message holds only `media: { kind: 'photo', width, height }`, and its `text` may then be empty. The conversation's `lastMessage` gets `media: 'photo'`. Deleting a message, chat or everything deletes the files too, and Undo restores them.
+- **Showing:** bytes are read only when a photo nears the screen, and its size is known beforehand, so the list doesn't move. Tapping opens it full screen, with the chat's other photos on either side and a Save button.
+- **Safety:** only JPEG, PNG, WebP and GIF are stored or imported. SVG is refused because it can carry scripts.
+- **Backups:** version 2 adds `media: [{ id, type, data: base64 }]`. A backup without media is still written as version 1, and version 1 still imports. If a photo's file is damaged, its message stays and says "Photo missing". A file can be up to 400 MB.
 
 ## Left to the builder
 

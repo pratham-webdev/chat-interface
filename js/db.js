@@ -10,9 +10,11 @@ const MIGRATIONS = [
     const msg = db.createObjectStore('messages', { keyPath: 'id' });
     msg.createIndex('byConv', ['conversationId', 'createdAt']);
   },
+  // v2: the bytes of photos, { id: the message's id, type, data: ArrayBuffer }. Apart from the messages, so lists stay light.
+  (db) => { db.createObjectStore('media', { keyPath: 'id' }); },
 ];
 export const DB_VERSION = MIGRATIONS.length - 1;
-export const STORES = ['people', 'conversations', 'messages'];
+export const STORES = ['people', 'conversations', 'messages', 'media'];
 
 /** Promisify a single IDBRequest. */
 export function req(r) {

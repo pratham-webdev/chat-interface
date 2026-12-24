@@ -9,6 +9,8 @@ import { toastError } from './toast.js';
 import { openChatDetails } from './dlg-group.js';
 import { createEmojiPicker } from './emoji.js';
 import { quoteText } from './messages.js';
+import { photoThumb } from './media.js';
+import { createTray, imagesIn } from './attach.js';
 
 const clip = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -28,7 +30,8 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
   const hint = h('span', { class: 'hint' });
   const send = h('button', { class: 'send', type: 'button', 'aria-label': 'Send', title: 'Send' }, icon('send', 18));
   const emo = h('button', { class: 'emo-btn', type: 'button', 'aria-label': 'Emoji', title: 'Emoji (or type : and a name)', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, icon('smile', 22));
-  const box = h('div', { class: 'box' }, strip, ta, h('div', { class: 'tb' }, chip, emo, hint, h('span', { class: 'grow' }), send));
+  const tray = createTray(draftId, (focus) => { autosize(); if (focus && !touch.matches) ta.focus(); });
+  const box = h('div', { class: 'box' }, strip, tray.el, ta, h('div', { class: 'tb' }, chip, emo, tray.button, tray.inputs, hint, h('span', { class: 'grow' }), send));
   const readonly = h('div', { class: 'readonly', hidden: true });
 
   // ---- Emoji: the button opens a browsable picker; ":name" in the text opens it filtered. ----
@@ -85,19 +88,23 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
   const quoting = h('div', { class: 'rbar', hidden: true });
   const el = h('div', { class: 'composer' }, picker.el, quoting, box);
 
+  const ready = () => (tray.count ? !tray.busy : !!ta.value.trim());
   const autosize = () => {
     ta.style.height = 'auto';
     ta.style.height = `${Math.min(ta.scrollHeight, 168)}px`;
-    send.disabled = !ta.value.trim() || sending;
+    send.disabled = !ready() || sending;
+    box.classList.toggle('typed', !!ta.value);
   };
 
   async function submit() {
-    if (sending || !ta.value.trim()) return;
+    if (sending || !ready()) return;
     sending = true;
     send.disabled = true;
     const text = ta.value;
+    const { photos, done } = tray.take();
     try {
-      await actions.send(text, { threadId });
+      await actions.send(text, { threadId, photos });
+      done();
       // Keep anything typed while the message was being saved.
       ta.value = ta.value.startsWith(text) ? ta.value.slice(text.length) : '';
       actions.saveDraft(draftId, ta.value);
@@ -140,6 +147,12 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
   }
 
   ta.addEventListener('input', () => { autosize(); actions.saveDraft(draftId, ta.value); });
+  ta.addEventListener('paste', (e) => {
+    const files = imagesIn(e.clipboardData);
+    if (!files.length || e.clipboardData.getData('text/plain')) return; // e.g. spreadsheet cells also come as a picture
+    e.preventDefault();
+    tray.add(files);
+  });
   ta.addEventListener('keydown', (e) => {
     if (picker.mode === 'colon') {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dismissedAt = colonStart; picker.close(); return; }
@@ -185,6 +198,7 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
       h('div', { class: 'rbar-m' },
         h('span', { class: 'rq-n' }, `Replying to ${o.senderId === ME ? 'yourself' : p.name}`),
         h('span', { class: 'rq-t' }, quoteText(o))),
+      o.media ? photoThumb(o) : null,
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancel reply', title: 'Cancel reply (Esc)', onclick: () => { actions.setReply(null); ta.focus(); } }, icon('x', 18)));
   }
 
@@ -241,6 +255,8 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
     el,
     update,
     focus: () => ta.focus({ preventScroll: true }),
+    addPhotos: tray.add,
+    get canAttach() { return !box.hidden; },
     get text() { return ta.value; },
   };
 }

@@ -5,6 +5,7 @@ import { ME } from '../repo.js';
 import { convDisplay, memberNames, personOf } from './model.js';
 import { renderMessages, chatMessages, highlightText, flash } from './messages.js';
 import { createComposer } from './composer.js';
+import { acceptDrops } from './attach.js';
 import { attachMessageActions } from './message-actions.js';
 import { openNewChat, openNewGroup } from './dlg-new.js';
 import { openChatDetails } from './dlg-group.js';
@@ -147,6 +148,7 @@ export function initChat(app) {
     prev = { jump: s.jump, conv, people: s.people, messages: s.messages, memberIds: conv.memberIds };
   }
 
+  acceptDrops(root, () => refs?.composer);
   render(store.getState());
   store.subscribe(render);
 }

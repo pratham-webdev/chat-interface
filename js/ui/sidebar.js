@@ -22,8 +22,9 @@ function preview(conv, people, draft) {
   if (draft) return [h('span', { class: 'cv-draft' }, 'Draft: '), draft.split('\n').find((l) => l.trim())];
   const m = conv.lastMessage;
   if (!m) return h('em', null, conv.type === 'group' ? 'New group' : 'No messages yet');
-  const line = plainText(m.text.split('\n').find((l) => l.trim()) || m.text);
-  if (m.senderId === ME) return `You: ${line}`;
+  const text = plainText(m.text.split('\n').find((l) => l.trim()) || m.text);
+  const line = m.media ? [icon('photo', 15), ' ', text || 'Photo'] : text;
+  if (m.senderId === ME) return ['You: ', line];
   if (conv.type === 'group') return [h('b', null, `${firstName(personOf(people, m.senderId).name)}: `), line];
   return line;
 }

@@ -13,6 +13,13 @@ const MESSAGES = {
   NOT_FOUND: 'That no longer exists. It may have been deleted.',
   NOT_A_GROUP: 'Only groups can be edited.',
   BAD_REACTION: 'That isn’t an emoji.',
+  BAD_PHOTO: 'That isn’t a photo this browser can open.',
+  BAD_MEDIA: 'That file can’t be added to a message.',
+  MEDIA_TOO_BIG: 'That file is too big.',
+  TOO_MANY_PHOTOS: 'You can send up to 10 photos at a time.',
+  NO_MEDIA: 'That photo is missing.',
+  BACKUP_TOO_BIG: 'Your photos are too big for one backup file. Delete some you don’t need, then export again.',
+  IMPORT_TOO_BIG: 'That backup file is too big to open here.',
   READ_ONLY: 'This chat is read-only because the other person was deleted.',
   QuotaExceededError: 'Your browser is out of storage space for this site.',
 };

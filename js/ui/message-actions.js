@@ -12,6 +12,8 @@ import { activeMembers, isReadOnly, personOf } from './model.js';
 import { focusMessage, setTabStop } from './messages.js';
 import { toast, toastError } from './toast.js';
 import { offerUndo, undoNow } from './undo.js';
+import { saveMedia } from './media.js';
+import { openViewer } from './viewer.js';
 
 const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -50,15 +52,16 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
   function startEdit(node, done) {
     const m = msgOf(node.dataset.id);
     if (!m || node.classList.contains('editing')) return;
-    const tx = node.querySelector('.tx');
-    const ta = h('textarea', { class: 'ip edit-ta', rows: '2', 'aria-label': 'Edit message' });
+    const tx = node.querySelector('.tx'); // a photo may have no caption yet
+    const label = m.media ? 'Edit caption' : 'Edit message';
+    const ta = h('textarea', { class: 'ip edit-ta', rows: '2', 'aria-label': label, placeholder: m.media ? 'Add a caption' : null });
     ta.value = m.text;
     let releaseBack = () => {};
     const cancel = () => { releaseBack(); repaint(); finish(); };
     const finish = () => (done ? setTimeout(done, 0) : restoreFocus(m.id));
     const save = async () => {
       const value = ta.value;
-      if (!value.trim()) {
+      if (!value.trim() && !m.media) {
         releaseBack();
         remove(node); // cleared text means delete; Undo brings the original back
         return;
@@ -83,10 +86,12 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
     ta.addEventListener('input', grow);
     node.classList.add('editing');
     node.querySelector('.tm')?.setAttribute('hidden', '');
-    tx.replaceWith(editor);
+    if (tx) tx.replaceWith(editor);
+    else node.querySelector('.ph').after(editor);
     grow();
     releaseBack = pushLayer(cancel);
     ta.focus();
+    editor.scrollIntoView({ block: 'nearest' });
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }
 
@@ -114,7 +119,7 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
       restoreFocus(m.id, i);
       offerUndo('Message deleted', async () => {
         await actions.restoreMessage(deleted);
-        if (store.getState().activeId === deleted.conversationId) restoreFocus(deleted.id, i);
+        if (store.getState().activeId === m.conversationId) restoreFocus(m.id, i);
       }, toastError);
     } catch (e) { toastError(e); }
   }
@@ -123,6 +128,19 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
     const m = msgOf(node.dataset.id);
     if (!m) return;
     try { await copyText(m.text); toast('Copied.'); } catch { toast('Couldn’t copy that. Select the text and copy it instead.', 'err'); }
+  }
+
+  async function save(node) {
+    try { await saveMedia(msgOf(node.dataset.id)); } catch (e) { toastError(e); }
+  }
+  function openPhoto(node) {
+    const s = store.getState();
+    openViewer({
+      photos: s.messages.filter((m) => m.media?.kind === 'photo'), // the whole chat's, threads included
+      id: node.dataset.id,
+      nameOf: (m) => (m.senderId === ME ? 'You' : personOf(s.people, m.senderId).name),
+      onClose: (id) => focusMessage(list, byId(id) ?? byId(node.dataset.id)),
+    });
   }
 
   const canThread = () => !inThread && store.getState().settings.chatStyle === 'workspace';
@@ -158,14 +176,16 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
   }
 
   /**
-   * The message menu, top to bottom: { id, label, icon, danger?, sep? (line above), show?({ message, conv, readOnly }), run(node, anchor) }
+   * The message menu, top to bottom: { id, label (or label(context)), icon, danger?, sep? (line above), show?({ message, conv, readOnly }), run(node, anchor) }
    */
   const ACTIONS = [
     { id: 'react', label: 'React…', show: () => false, run: pickReaction }, // in the menu it's the row of emoji on top
     { id: 'reply', label: 'Reply', icon: 'reply', show: (c) => !c.readOnly && !inThread, run: reply },
     { id: 'thread', label: 'Reply in thread', icon: 'thread', show: (c) => !c.readOnly && canThread(), run: openThread },
-    { id: 'copy', label: 'Copy', icon: 'copy', run: copy },
-    { id: 'edit', label: 'Edit', icon: 'pen', run: (node) => startEdit(node) },
+    { id: 'copy', label: 'Copy', icon: 'copy', show: (c) => !!c.message.text, run: copy },
+    { id: 'save', label: 'Save photo', icon: 'download', show: (c) => !!c.message.media, run: save },
+    { id: 'photo', label: 'Open photo', show: () => false, run: openPhoto }, // tap it instead
+    { id: 'edit', label: (c) => (!c.message.media ? 'Edit' : c.message.text ? 'Edit caption' : 'Add a caption'), icon: 'pen', run: (node) => startEdit(node) },
     { id: 'swap', label: 'Change sender…', icon: 'swap', show: (c) => !c.readOnly, run: chooseSender },
     { id: 'delete', label: 'Delete', icon: 'trash', danger: true, sep: true, run: remove },
   ];
@@ -177,7 +197,7 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
     if (!ctx.message) return;
     const items = ACTIONS.filter((a) => !a.show || a.show(ctx)).flatMap((a) => [
       a.sep ? 'sep' : null,
-      { label: a.label, icon: a.icon, danger: a.danger, onSelect: () => a.run(node, anchor) },
+      { label: typeof a.label === 'function' ? a.label(ctx) : a.label, icon: a.icon, danger: a.danger, onSelect: () => a.run(node, anchor) },
     ]).filter(Boolean);
     if (at) closePopover(); // a second right-click moves the menu rather than closing it
     const me = store.getState().senderId;

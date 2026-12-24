@@ -1,6 +1,7 @@
 // In-browser tests for the data layer. Open /tests.html on a local server.
-import { openDB, deleteDB } from '../js/db.js';
+import { openDB, deleteDB, tx, req } from '../js/db.js';
 import { createRepo, ME } from '../js/repo.js';
+import { preparePhoto } from '../js/util/photo.js';
 import { createStore } from '../js/store.js';
 import { emojiCount } from '../js/util/emoji-only.js';
 import { snippet } from '../js/util/find.js';
@@ -427,9 +428,122 @@ test('invalid import leaves data untouched', async () => {
   const before = await counts(r);
   await rejects(r.importAll({ foo: 1 }), 'INVALID_IMPORT');
   await rejects(r.importAll(null), 'INVALID_IMPORT');
-  await rejects(r.importAll({ app: 'practice-chat', version: 2, people: [], conversations: [], messages: [] }), 'INVALID_IMPORT');
+  await rejects(r.importAll({ app: 'practice-chat', version: 3, people: [], conversations: [], messages: [] }), 'INVALID_IMPORT');
   await rejects(r.importAll({ app: 'practice-chat', version: 1, people: [], conversations: [], messages: [{ id: 'x', conversationId: 'nope', senderId: ME, text: 'hi', createdAt: 1 }] }), 'INVALID_IMPORT');
   eq(await counts(r), before, 'unchanged');
+});
+
+const photo = (...bytes) => ({ kind: 'photo', width: 40, height: 30, type: 'image/png', data: new Uint8Array(bytes).buffer });
+const bytesOf = async (r, id) => { const m = await r.getMedia(id); return m && `${m.type}:${[...new Uint8Array(m.data)]}`; };
+const mediaCount = async () => (await tx(db, ['media'], 'readonly', (t) => req(t.objectStore('media').count())));
+
+test('photos: sent with or without text, kept apart from the message', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  const { message: m, conversation } = await r.sendMessage(c.id, ME, '', { media: photo(1, 2, 255) });
+  eq(JSON.stringify(m.media), '{"kind":"photo","width":40,"height":30}', 'descriptor');
+  eq(conversation.lastMessage.media, 'photo', 'preview');
+  eq(await bytesOf(r, m.id), 'image/png:1,2,255');
+  await r.editMessage(m.id, 'caption');
+  eq((await r.editMessage(m.id, '')).message.text, '', 'a caption can be removed');
+  const { message: plain } = await r.sendMessage(c.id, ME, 'text');
+  await rejects(r.editMessage(plain.id, ''), 'EMPTY_MESSAGE');
+  await rejects(r.sendMessage(c.id, ME, '', { media: { ...photo(1), type: 'image/svg+xml' } }), 'BAD_MEDIA');
+  await rejects(r.sendMessage(c.id, ME, '', { media: { ...photo(1), width: 0 } }), 'BAD_MEDIA');
+});
+
+test('several photos are sent together or not at all', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  const { message: q } = await r.sendMessage(c.id, ME, 'q');
+  const { messages } = await r.sendMessages(c.id, a.id, [{ text: 'look', media: photo(1) }, { text: '', media: photo(2) }], { replyTo: q.id });
+  eq(messages.map((m) => `${m.text}/${m.senderId === a.id}/${!!m.replyTo}`).join(), 'look/true/true,/true/false');
+  assert(messages[1].createdAt > messages[0].createdAt, 'in order');
+  await rejects(r.sendMessages(c.id, ME, [{ media: photo(1) }, { text: ' ' }]), 'EMPTY_MESSAGE');
+  eq((await r.listMessages(c.id)).length, 3);
+  eq(await mediaCount(), 2);
+});
+
+test('photos go with their message, and undo brings them back', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c = await r.openDirect(a.id);
+  const d = await r.openDirect(b.id);
+  const { message: m } = await r.sendMessage(c.id, ME, '', { media: photo(7) });
+  const { message: other } = await r.sendMessage(d.id, ME, '', { media: photo(8) });
+  const gone = await r.deleteMessage(m.id);
+  eq(await r.getMedia(m.id), null, 'deleted');
+  await r.restoreMessage(gone.message, gone.media);
+  eq(await bytesOf(r, m.id), 'image/png:7', 'restored');
+  await r.deleteConversation(c.id);
+  eq(await mediaCount(), 1, 'only that chat’s');
+  eq(await bytesOf(r, other.id), 'image/png:8');
+  await r.wipe();
+  eq(await mediaCount(), 0, 'wiped');
+});
+
+test('backups: photos survive, and backups without any stay version 1', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  await r.sendMessage(c.id, ME, 'hi');
+  const v1 = await r.exportAll();
+  eq(v1.version, 1);
+  assert(!('media' in v1), 'no media key');
+  const { message: m } = await r.sendMessage(c.id, ME, '', { media: photo(0, 128, 255) });
+  const { message: n } = await r.sendMessage(c.id, ME, 'cap', { media: photo(5) });
+  const v2 = JSON.parse(JSON.stringify(await r.exportAll()));
+  eq(v2.version, 2);
+  await r.wipe();
+  await r.importAll(v2);
+  eq(await bytesOf(r, m.id), 'image/png:0,128,255');
+  eq((await r.listConversations())[0].lastMessage.media, 'photo');
+  // Damaged or unwelcome files: the messages stay, without them.
+  v2.media[0].data = '!!not base64';
+  v2.media[1].type = 'text/html';
+  v2.media.push({ id: 'stray', type: 'image/png', data: 'AAAA' }, null);
+  await r.importAll(v2);
+  eq(await mediaCount(), 0);
+  eq((await r.listMessages(c.id)).filter((x) => x.media).map((x) => x.id).join(), [m.id, n.id].join());
+  await r.importAll(v1);
+  eq((await r.listMessages(c.id)).length, 1, 'version 1 still imports');
+});
+
+test('a database from before photos upgrades with its chats intact', async () => {
+  if (db) db.close();
+  await deleteDB(DB);
+  await new Promise((resolve, reject) => {
+    const o = indexedDB.open(DB, 1);
+    o.onupgradeneeded = () => {
+      o.result.createObjectStore('people', { keyPath: 'id' }).put({ id: ME, name: 'Me', color: 'c5', isMe: true, createdAt: 1 });
+      const cs = o.result.createObjectStore('conversations', { keyPath: 'id' });
+      cs.createIndex('updatedAt', 'updatedAt');
+      cs.put({ id: 'c', type: 'direct', memberIds: [ME, 'x'], createdAt: 1, updatedAt: 2 });
+      const ms = o.result.createObjectStore('messages', { keyPath: 'id' });
+      ms.createIndex('byConv', ['conversationId', 'createdAt']);
+      ms.put({ id: 'm', conversationId: 'c', senderId: ME, text: 'old', createdAt: 2 });
+    };
+    o.onsuccess = () => { o.result.close(); resolve(); };
+    o.onerror = () => reject(o.error);
+  });
+  db = await openDB(DB);
+  const r = createRepo(db);
+  eq((await r.listMessages('c'))[0].text, 'old');
+  eq(await r.getMedia('m'), null);
+});
+
+test('photo preparation shrinks, straightens out types and refuses non-photos', async () => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 3200, height: 800 });
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#28a';
+  g.fillRect(0, 0, 3200, 800);
+  const file = async (type) => new File([await new Promise((ok) => { canvas.toBlob(ok, type); })], 'x', { type });
+  const j = await preparePhoto(await file('image/jpeg'));
+  eq(`${j.kind} ${j.width}x${j.height} ${j.type}`, 'photo 1600x400 image/jpeg');
+  eq((await preparePhoto(await file('image/png'))).type, 'image/png', 'small drawings stay sharp');
+  await rejects(preparePhoto(new File(['nope'], 'x.jpg', { type: 'image/jpeg' })), 'BAD_PHOTO');
 });
 
 test('direct chat with a deleted person is read-only', async () => {
