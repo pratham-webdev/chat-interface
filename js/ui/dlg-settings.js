@@ -35,6 +35,11 @@ export function openSettings(app) {
       h('button', { type: 'button', dataset: { v }, onclick: () => { actions.setSettings({ textSize: v }); pressedGroup(textSize, 'v', v); } }, label)));
   pressedGroup(textSize, 'v', s0.settings.textSize);
 
+  const addButtons = h('div', { class: 'segc', role: 'group', 'aria-label': 'Emoji and photo buttons' },
+    [['row', 'Quick row'], ['short', 'Shortcuts']].map(([v, label]) =>
+      h('button', { type: 'button', dataset: { v }, onclick: () => { actions.setSettings({ addButtons: v }); pressedGroup(addButtons, 'v', v); } }, label)));
+  pressedGroup(addButtons, 'v', s0.settings.addButtons);
+
   const wallpaper = h('input', { type: 'checkbox', checked: s0.settings.wallpaper, onchange: (e) => actions.setSettings({ wallpaper: e.target.checked }) });
 
   const enter = h('input', { type: 'checkbox', checked: s0.settings.enterToSend, onchange: (e) => actions.setSettings({ enterToSend: e.target.checked }) });
@@ -103,6 +108,8 @@ export function openSettings(app) {
       h('div', { class: 'dlg-section' }, h('h3', null, 'Text size'), textSize, h('p', { class: 'f-help' }, 'Added to the text size set in your browser.')),
       h('div', { class: 'dlg-section' }, h('h3', null, 'Chat style'), styles,
         h('label', { class: 'switch' }, h('span', null, 'Background pattern', h('br'), h('span', { class: 'f-help' }, 'Behind messages in Chat style.')), wallpaper)),
+      h('div', { class: 'dlg-section' }, h('h3', null, 'Emoji and photo buttons'), h('div', null, addButtons),
+        h('p', { class: 'f-help' }, 'In Chat style on a phone. The quick row sits above the keyboard with your recent emoji. Shortcuts sit in the empty message box until you type, then tuck behind a plus.')),
       h('div', { class: 'dlg-section' },
         h('h3', null, 'Messages'),
         h('label', { class: 'switch' }, h('span', null, 'Press Enter to send', h('br'), h('span', { class: 'f-help' }, 'When off, Enter adds a new line and Ctrl/⌘+Enter sends.')), enter),

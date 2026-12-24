@@ -79,10 +79,10 @@
 [data-style="chat"] .bm.editing { max-width: min(100%, 840px); width: 100%; }
 [data-style="chat"] .bm.editing .b { width: 100%; }
 
-/* Composer: one line. The writer's picture and the plus sit inside the message box. */
+/* Composer: one line. The writer's picture and the buttons that fit sit inside the message box. */
 [data-style="chat"] .composer { background: var(--panel-2); padding: 8px 12px 10px; }
 [data-style="chat"] .box {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "more more" "strip strip" "tray tray" "in send";
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "strip strip" "tray tray" "in send";
   align-items: end; column-gap: 8px;
 }
 [data-style="chat"] .as-strip { grid-area: strip; margin-bottom: 6px; padding: 6px 8px 6px 10px; border-radius: 10px; background: var(--panel); border-left: 4px solid var(--a); }
@@ -90,21 +90,46 @@
 [data-style="chat"] .tray { grid-area: tray; margin-bottom: 6px; background: var(--panel); border-radius: 10px; }
 [data-style="chat"] .tb { display: contents; }
 [data-style="chat"] .tb .hint, [data-style="chat"] .tb .grow { display: none; }
-[data-style="chat"] .composer textarea.in { grid-area: in; background: var(--panel); border-radius: 22px; padding: 11px 42px; min-height: 44px; }
+[data-style="chat"] .composer textarea.in { grid-area: in; background: var(--panel); border-radius: 22px; padding: 11px 90px 11px 42px; min-height: 44px; }
 [data-style="chat"] .composer .box.grp textarea.in { padding-left: 16px; }
 [data-style="chat"] .sender-chip { grid-area: in; justify-self: start; z-index: 1; width: 40px; height: 44px; padding-left: 10px; border-radius: 22px; }
 [data-style="chat"] .sender-chip .sc-n, [data-style="chat"] .sender-chip svg { display: none; }
 [data-style="chat"] .box.as .sender-chip .av { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--a); }
-[data-style="chat"] .plus-btn { grid-area: in; justify-self: end; z-index: 1; width: 42px; height: 44px; display: grid; place-items: center; border-radius: 22px; color: var(--ink-2); }
-[data-style="chat"] .plus-btn, [data-style="chat"] .sender-chip { -webkit-tap-highlight-color: transparent; }
-[data-style="chat"] .plus-btn:hover { color: var(--ink); }
-[data-style="chat"] .plus-btn svg { transition: rotate .15s; }
-[data-style="chat"] .plus-btn[aria-expanded="true"] svg { rotate: 45deg; }
-[data-style="chat"] .more { grid-area: more; display: none; gap: 8px; margin-bottom: 8px; max-width: 420px; }
-[data-style="chat"] .box.more-open .more { display: flex; }
-[data-style="chat"] .more button { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; background: var(--panel); color: var(--ink); font-weight: 600; }
-[data-style="chat"] .more button:hover { background: var(--panel-3); }
-[data-style="chat"] .btn-l { display: inline; }
+[data-style="chat"] .sender-chip { -webkit-tap-highlight-color: transparent; }
+/* On a computer: emoji and photos in the box */
+[data-style="chat"] .tools { grid-area: in; justify-self: end; z-index: 1; display: flex; margin-right: 6px; }
+[data-style="chat"] .tools button { width: 40px; height: 44px; }
+[data-style="chat"] .tools button:hover, [data-style="chat"] .tools button[aria-expanded="true"] { background: none; color: var(--ink); }
+/* On a phone: the quick row, or shortcuts until you type (Settings). The same condition is in composer.js. */
+@media (max-width: 719.98px), (pointer: coarse) {
+  [data-style="chat"] .tools { display: none; }
+  [data-style="chat"] .composer { display: flex; flex-direction: column; }
+  [data-style="chat"] .composer textarea.in { padding-right: 16px; }
+  [data-style="chat"] :is(.quick, .short, .pics) button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+  [data-style="chat"][data-add="row"] .quick-on .quick { display: flex; align-items: center; margin: 4px -4px -6px; }
+  .quick-e { flex: 5 1 0; display: flex; }
+  .quick-e button { font: 24px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+  .quick-e button, .quick-b { flex: 1 1 0; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--ink-2); }
+  .quick-e button:active, .quick-b:active, .quick-b[aria-expanded="true"] { background: var(--panel-3); color: var(--ink); }
+  .quick-b[aria-expanded] { position: relative; margin-right: 9px; }
+  .quick-b[aria-expanded]::after { content: ""; position: absolute; right: -5px; top: 10px; width: 1px; height: 24px; background: color-mix(in srgb, var(--ink) 18%, transparent); }
+
+  [data-style="chat"][data-add="short"] .short { grid-area: in; justify-self: end; z-index: 1; display: flex; }
+  .short button { width: 38px; height: 44px; display: grid; place-items: center; color: var(--ink-2); }
+  .short .plus-btn { width: 42px; }
+  .plus-btn svg { transition: rotate .15s; }
+  .plus-btn[aria-expanded="true"] svg { rotate: 45deg; }
+  .box.typed .short-p { display: none; }
+  [data-style="chat"][data-add="short"] .composer textarea.in { padding-right: 118px; }
+  [data-style="chat"][data-add="short"] .composer .box.typed textarea.in { padding-right: 42px; }
+  [data-style="chat"][data-add="short"] .browsing .pics { display: flex; gap: 8px; margin-top: 8px; }
+  .pics .btn { flex: 1; background: var(--panel); }
+}
+@media (max-width: 719.98px) {
+  /* The picker takes the keyboard's place, under the box; suggestions for :names stay above it. */
+  [data-style="chat"] .composer.browsing .emoji-panel { order: 1; margin: 8px 0 0; }
+}
 [data-style="chat"] .send { grid-area: send; width: 44px; height: 44px; border-radius: 50%; }
 
 /* Large emoji, "your turn" and ticks */

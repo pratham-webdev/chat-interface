@@ -7,16 +7,16 @@ import { activeMembers, convDisplay, firstName, isReadOnly, personOf } from './m
 import { getDraft, threadDraftId } from '../drafts.js';
 import { toastError } from './toast.js';
 import { openChatDetails } from './dlg-group.js';
-import { createEmojiPicker } from './emoji.js';
+import { createEmojiPicker, pushRecent, quickEmoji } from './emoji.js';
 import { quoteText } from './messages.js';
 import { photoThumb } from './media.js';
 import { createRecorder } from './voice.js';
 import { createTray, imagesIn } from './attach.js';
-import { pushLayer } from './back.js';
 
 const clip = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 const touch = matchMedia('(hover: none)');
+const phone = matchMedia('(max-width: 719.98px), (pointer: coarse)'); // same as in style-chat.css
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 export function createComposer(app, { convId, threadId, onEditLast }) {
@@ -31,15 +31,27 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
   const chip = h('button', { class: 'sender-chip', type: 'button' });
   const hint = h('span', { class: 'hint' });
   const send = h('button', { class: 'send', type: 'button', 'aria-label': 'Send', title: 'Send' }, icon('send', 18));
-  const emo = h('button', { class: 'emo-btn', type: 'button', 'aria-label': 'Emoji', title: 'Emoji (or type : and a name)', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, icon('smile', 22), h('span', { class: 'btn-l' }, 'Emoji'));
+  const emo = h('button', { class: 'emo-btn', type: 'button', 'aria-label': 'Emoji', title: 'Emoji (or type : and a name)', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, icon('smile', 22));
   const plus = h('button', { class: 'plus-btn', type: 'button', 'aria-label': 'Emoji and photos', title: 'Emoji and photos', 'aria-expanded': 'false' }, icon('plus', 23));
-  const tray = createTray(draftId, (focus) => { setMore(false); autosize(); if (focus && !touch.matches) ta.focus(); });
+  const tray = createTray(draftId, (focus) => { autosize(); if (focus && !touch.matches) ta.focus(); });
   const recorder = createRecorder(() => box, {
     onSend: (voice) => actions.send('', { threadId, media: [voice] }), // whatever is typed stays in the box
     done: () => { if (!touch.matches) ta.focus(); },
   });
-  const more = h('div', { class: 'more' }, emo, tray.button);
-  const box = h('div', { class: 'box' }, strip, tray.el, ta, h('div', { class: 'tb' }, chip, plus, more, tray.inputs, recorder.button, hint, h('span', { class: 'grow' }), send), recorder.el);
+  // Emoji and photos. Workspace style, and Chat style on a computer: two buttons (tools).
+  // Chat style on phones, by the setting: a quick row under the box, or shortcuts inside it that
+  // give way to the plus once you type. style-chat.css shows the right ones.
+  const tools = h('div', { class: 'tools' }, emo, tray.button);
+  const photoBtn = (cls, label, name, pick, text) => h('button', { class: cls, type: 'button', 'aria-label': label, title: label, onclick: () => { picker.close(); pick(); } }, icon(name, 22), text);
+  const short = h('div', { class: 'short' },
+    photoBtn('short-p', 'Choose photos', 'photo', tray.choose), photoBtn('short-p', 'Take a photo', 'camera', tray.snap), plus);
+  const recents = h('div', { class: 'quick-e' });
+  const all = h('button', { class: 'quick-b', type: 'button', 'aria-label': 'All emoji', title: 'All emoji', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, icon('smile', 22));
+  const quick = h('div', { class: 'quick', role: 'group', 'aria-label': 'Emoji and photos' }, recents, all,
+    photoBtn('quick-b', 'Choose photos', 'photo', tray.choose), photoBtn('quick-b', 'Take a photo', 'camera', tray.snap));
+  const pics = h('div', { class: 'pics' },
+    photoBtn('btn', 'Choose photos', 'photo', tray.choose, 'Photos'), photoBtn('btn', 'Take a photo', 'camera', tray.snap, 'Camera'));
+  const box = h('div', { class: 'box' }, strip, tray.el, ta, h('div', { class: 'tb' }, chip, short, tools, tray.inputs, recorder.button, hint, h('span', { class: 'grow' }), send), recorder.el);
   box.classList.toggle('can-rec', !!recorder.button);
   const readonly = h('div', { class: 'readonly', hidden: true });
 
@@ -47,11 +59,12 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
   let colonStart = -1;   // where the ":" of the current :query is
   let dismissedAt = -1;  // Esc on a :query keeps it closed until you start another one
   const picker = createEmojiPicker({
+    // On phones the picker sits under the box, so closing it on press would move whatever you're pressing. The box closes it on focus instead.
+    keepOpen: (t) => !!t.closest('.emo-btn') || (phone.matches && el.contains(t)),
     onPick: insertEmoji,
     onClose: () => {
       colonStart = -1;
-      emo.setAttribute('aria-expanded', 'false');
-      syncPlus();
+      syncPanel();
       autosize();
       ta.removeAttribute('aria-activedescendant');
     },
@@ -84,60 +97,51 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
   ta.setAttribute('aria-autocomplete', 'list');
   ta.addEventListener('input', checkColon);
   ta.addEventListener('keyup', (e) => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) checkColon(); });
-  ta.addEventListener('focus', () => { if (touch.matches && picker.mode === 'browse') picker.close(); });
-  emo.addEventListener('pointerdown', keepFocusIfTyping);
-  emo.addEventListener('mousedown', keepFocusIfTyping);
-  emo.addEventListener('click', () => {
-    if (picker.mode === 'browse') { picker.close(); if (!touch.matches) ta.focus(); return; }
+  ta.addEventListener('focus', () => { if (phone.matches && picker.mode === 'browse') picker.close(); });
+  let hadKeyboard = false;
+  function togglePicker() {
+    if (picker.mode === 'browse') {
+      picker.close();
+      if (!touch.matches || hadKeyboard) ta.focus(); // give the keyboard back if the picker took its place
+      return;
+    }
+    hadKeyboard = document.activeElement === ta;
     picker.close();
     picker.openBrowse({ focusSearch: !touch.matches });
-    emo.setAttribute('aria-expanded', 'true');
-    setMore(false);
+    syncPanel();
     autosize();
     if (touch.matches) ta.blur(); // swap the keyboard for the picker, like phone chat apps
-  });
+  }
+  for (const b of [emo, plus, all]) b.addEventListener('click', togglePicker);
+  /** Everything that opens the picker shows whether it's open; the plus turns into a cross. */
+  function syncPanel() {
+    const open = picker.mode === 'browse';
+    for (const b of [emo, plus, all]) b.setAttribute('aria-expanded', String(open));
+    el.classList.toggle('browsing', open);
+  }
   /** Keep focus (and the phone keyboard) in the message box when a button beside it is pressed. */
   function keepFocus(e) { if (document.activeElement === ta) e.preventDefault(); }
-  function keepFocusIfTyping(e) { if (document.activeElement === ta && !touch.matches) e.preventDefault(); }
 
-  // ---- Chat style keeps emoji and photos behind a plus inside the box; in Workspace style they're always in the toolbar. ----
-  let releaseMore = null;
-  function setMore(on) {
-    if (on === !!releaseMore) return;
-    if (on) {
-      releaseMore = pushLayer(() => setMore(false));
-      document.addEventListener('pointerdown', awayFromMore, true);
-    } else {
-      releaseMore();
-      releaseMore = null;
-      document.removeEventListener('pointerdown', awayFromMore, true);
-    }
-    box.classList.toggle('more-open', on);
-    syncPlus();
+  // ---- The quick row shows while you type, choose emoji or have something to send. ----
+  let quickOn = false;
+  let hideTimer = 0;
+  function paintRecents() {
+    mount(recents, quickEmoji().map((c) => h('button', { type: 'button', 'aria-label': `Add ${c}`, onclick: () => { pushRecent(c); insertEmoji(c); } }, c)));
   }
-  function awayFromMore(e) { if (!el.contains(e.target) && !e.target.closest?.('.pop')) setMore(false); }
-  /** The plus is a cross while there is something for it to close. */
-  function syncPlus() {
-    const open = !!releaseMore || picker.mode === 'browse';
-    plus.setAttribute('aria-expanded', String(open));
+  function showQuick() {
+    const on = document.activeElement === ta || quick.contains(document.activeElement) || picker.mode === 'browse' || box.classList.contains('ready');
+    clearTimeout(hideTimer);
+    if (on === quickOn) return;
+    // Leave a moment before hiding: the row going away moves whatever is being pressed.
+    if (!on) { hideTimer = setTimeout(() => { quickOn = false; el.classList.remove('quick-on'); }, 200); return; }
+    quickOn = true;
+    paintRecents(); // only now and after sending, so the emoji don't move under your finger
+    el.classList.add('quick-on');
   }
-  recorder.button?.addEventListener('click', () => setMore(false));
-  plus.addEventListener('pointerdown', keepFocus);
-  plus.addEventListener('mousedown', keepFocus);
-  plus.addEventListener('click', () => {
-    if (picker.mode === 'browse') { picker.close(); if (!touch.matches) ta.focus(); return; }
-    setMore(!releaseMore);
-  });
-  box.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !releaseMore) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (more.contains(document.activeElement)) plus.focus();
-    setMore(false);
-  }, true);
+  recorder.button?.addEventListener('click', () => picker.close());
 
   const quoting = h('div', { class: 'rbar', hidden: true });
-  const el = h('div', { class: 'composer' }, picker.el, quoting, box);
+  const el = h('div', { class: 'composer' }, picker.el, quoting, box, quick, pics);
 
   const ready = () => (tray.count ? !tray.busy : !!ta.value.trim());
   /** Grow to about nine lines, but never past 45% of the screen you can see above the keyboard, or 30% while the emoji picker needs room too. */
@@ -153,11 +157,12 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
     ta.style.height = `${Math.min(ta.scrollHeight, tallest())}px`;
     send.disabled = !ready() || sending;
     box.classList.toggle('ready', !!tray.count || !!ta.value.trim());
+    box.classList.toggle('typed', !!ta.value);
+    showQuick();
   };
 
   async function submit() {
     if (sending || !ready()) return;
-    setMore(false);
     sending = true;
     send.disabled = true;
     const text = ta.value;
@@ -175,6 +180,7 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
     } finally {
       sending = false;
       autosize();
+      paintRecents();
       if (document.activeElement !== ta && !touch.matches) ta.focus();
     }
   }
@@ -206,7 +212,7 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
     }, icon('lock', 14), 'Stay');
   }
 
-  ta.addEventListener('input', () => { setMore(false); autosize(); actions.saveDraft(draftId, ta.value); });
+  ta.addEventListener('input', () => { autosize(); actions.saveDraft(draftId, ta.value); });
   ta.addEventListener('paste', (e) => {
     const files = imagesIn(e.clipboardData);
     if (!files.length || e.clipboardData.getData('text/plain')) return; // e.g. spreadsheet cells also come as a picture
@@ -242,6 +248,10 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
   chip.addEventListener('click', swapSender);
   strip.addEventListener('pointerdown', keepFocusOnTap);
   strip.addEventListener('mousedown', keepFocusOnTap);
+  for (const part of [tools, short, quick, pics, tray.el, recorder.button]) {
+    part?.addEventListener('pointerdown', keepFocusOnTap);
+    part?.addEventListener('mousedown', keepFocusOnTap);
+  }
 
   // The keyboard opening, turning the phone or a new text size changes how tall the box may be.
   if (typeof ResizeObserver === 'function') {
@@ -253,6 +263,9 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
   }
   const onScreen = () => { if (el.isConnected) autosize(); else visualViewport.removeEventListener('resize', onScreen); };
   window.visualViewport?.addEventListener('resize', onScreen);
+
+  el.addEventListener('focusin', showQuick);
+  el.addEventListener('focusout', () => setTimeout(showQuick, 0));
 
   let shown = {};
   function updateQuote(s, conv) {
@@ -273,8 +286,8 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
 
   function update(s, conv) {
     updateQuote(s, conv);
-    if (prev.conv === conv && prev.people === s.people && prev.senderId === s.senderId && prev.locked === s.senderLocked && prev.enter === s.settings.enterToSend) return;
-    prev = { conv, people: s.people, senderId: s.senderId, locked: s.senderLocked, enter: s.settings.enterToSend };
+    if (prev.conv === conv && prev.people === s.people && prev.senderId === s.senderId && prev.locked === s.senderLocked && prev.enter === s.settings.enterToSend && prev.add === s.settings.addButtons) return;
+    prev = { conv, people: s.people, senderId: s.senderId, locked: s.senderLocked, enter: s.settings.enterToSend, add: s.settings.addButtons };
 
     const ro = isReadOnly(conv, s.people);
     box.hidden = ro;

@@ -31,7 +31,7 @@ export function createTray(draftId, onChange) {
       { label: 'Choose photos', icon: 'photo', onSelect: () => library.click() },
       { label: 'Take a photo', icon: 'camera', onSelect: () => camera.click() },
     ], { title: 'Add photos' });
-  } }, icon('photo', 22), h('span', { class: 'btn-l' }, 'Photos'));
+  } }, icon('photo', 22));
 
   /** Tells whichever message box is showing these now, which may be a newer one than ours. */
   function set(items, focus) {
@@ -73,6 +73,8 @@ export function createTray(draftId, onChange) {
 
   return {
     el, button, inputs: [library, camera], add,
+    choose: () => library.click(),
+    snap: () => camera.click(),
     get count() { return box.items.length; },
     get busy() { return box.items.some((it) => !it.photo); },
     /** The photos to send now, and done() to call once they're sent. */
