@@ -2,6 +2,7 @@
 // Every multi-record change happens inside one transaction, so the data is never half-written.
 import { tx, req, STORES } from './db.js';
 import { PALETTE, defaultColor } from './util/avatar.js';
+import { matcher } from './util/find.js';
 
 export const ME = 'me';
 export const LIMITS = { name: 80, about: 500, text: 20000 };
@@ -219,6 +220,14 @@ export function createRepo(db) {
     return tx(db, ['messages'], 'readonly', (t) => req(t.objectStore('messages').index('byConv').getAll(byConvRange(convId))));
   }
 
+  /** Every message whose text contains the query, newest first. */
+  async function searchMessages(query) {
+    const re = matcher(query);
+    if (!re) return [];
+    const all = await getAll('messages');
+    return all.filter((m) => re.test(m.text)).sort((a, b) => b.createdAt - a.createdAt);
+  }
+
   function sendMessage(convId, senderId, text) {
     let clean;
     try { clean = cleanText(text); } catch (e) { return Promise.reject(e); }
@@ -312,7 +321,7 @@ export function createRepo(db) {
   return {
     ensureMe, listPeople, createPerson, updatePerson, softDeletePerson,
     listConversations, openDirect, createGroup, updateGroup, deleteConversation, markOpened,
-    listMessages, sendMessage, editMessage, changeSender, deleteMessage,
+    listMessages, searchMessages, sendMessage, editMessage, changeSender, deleteMessage,
     exportAll, importAll, wipe,
   };
 }

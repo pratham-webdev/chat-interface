@@ -1,14 +1,18 @@
-// Conversation list. Chat style: title, search, filter chips, dense rows.
+// Conversation list, plus matching messages while you search.
+// Chat style: title, search, filter chips, dense rows.
 // Workspace style: title, search, "Groups" and "Direct messages" sections.
 import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
 import { openPopover } from './popover.js';
 import { ME } from '../repo.js';
 import { convDisplay, personOf, firstName } from './model.js';
-import { shortTime } from '../util/time.js';
+import { shortTime, fullTime } from '../util/time.js';
+import { snippet } from '../util/find.js';
 import { openNewChat, openNewGroup } from './dlg-new.js';
 import { openPeople, openPersonForm } from './dlg-people.js';
 import { openSettings } from './dlg-settings.js';
+
+const MAX_FOUND = 50;
 
 function preview(conv, people) {
   const m = conv.lastMessage;
@@ -31,6 +35,7 @@ export function initSidebar(app) {
   const collapsed = new Set();
   let built = null;   // style the static parts were built for
   let list;           // the part that re-renders
+  const status = h('div', { class: 'sr-only', role: 'status' });
   let chips;
   let prev = {};
 
@@ -42,9 +47,9 @@ export function initSidebar(app) {
 
   const search = () => h('label', { class: 'sb-search' },
     icon('search', 16),
-    h('span', { class: 'sr-only' }, 'Search chats by name or member'),
+    h('span', { class: 'sr-only' }, 'Search chats and messages'),
     h('input', {
-      type: 'search', placeholder: 'Search chats', value: store.getState().query, autocomplete: 'off', spellcheck: 'false',
+      type: 'search', placeholder: 'Search chats and messages', value: store.getState().query, autocomplete: 'off', spellcheck: 'false',
       oninput: (e) => actions.setQuery(e.target.value),
       onkeydown: (e) => { if (e.key === 'Escape' && e.target.value) { e.preventDefault(); e.target.value = ''; actions.setQuery(''); } },
     }));
@@ -58,7 +63,7 @@ export function initSidebar(app) {
         h('div', { class: 'sb-head' },
           h('h1', { class: 'sb-title' }, 'Practice'),
           h('button', { class: 'ws-new', type: 'button', title: 'New…', 'aria-label': 'New chat, group or person', 'aria-haspopup': 'menu', onclick: (e) => newMenu(e.currentTarget) }, icon('pen', 17))),
-        search(), list);
+        search(), status, list);
     } else {
       chips = h('div', { class: 'sb-chips', role: 'group', 'aria-label': 'Filter' },
         [['all', 'All'], ['direct', 'Direct'], ['groups', 'Groups']].map(([id, label]) =>
@@ -69,14 +74,14 @@ export function initSidebar(app) {
           h('button', { class: 'icon-btn', type: 'button', title: 'New…', 'aria-label': 'New chat, group or person', 'aria-haspopup': 'menu', onclick: (e) => newMenu(e.currentTarget) }, icon('pen', 20)),
           h('button', { class: 'icon-btn', type: 'button', title: 'People', 'aria-label': 'People', onclick: () => openPeople(app) }, icon('ppl', 20)),
           h('button', { class: 'icon-btn', type: 'button', title: 'Settings', 'aria-label': 'Settings', onclick: () => openSettings(app) }, icon('gear', 20))),
-        search(), chips, list);
+        search(), chips, status, list);
     }
   }
 
   function empty(s) {
     if (s.conversations.length) {
       const where = s.filter === 'groups' ? ' in Groups' : s.filter === 'direct' ? ' in Direct' : '';
-      return h('div', { class: 'sb-empty' }, s.query ? `No chats${where} match “${s.query}”.` : `No chats${where} yet.`);
+      return h('div', { class: 'sb-empty' }, s.query.trim() ? `No chats or messages${where} match “${s.query.trim()}”.` : `No chats${where} yet.`);
     }
     return h('div', { class: 'sb-empty' },
       h('p', null, 'No chats yet. Start one with a pretend person, or make a group.'),
@@ -111,6 +116,40 @@ export function initSidebar(app) {
     h('span', { class: 'it-n' }, d.name), d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null);
   }
 
+  /** Matching messages, newest first. Choosing one opens its chat at that message. */
+  function foundMessages(s, shows) {
+    if (!s.found) return [];
+    const byId = new Map(s.conversations.map((c) => [c.id, c]));
+    return s.found.items.filter((m) => byId.has(m.conversationId) && shows(byId.get(m.conversationId)))
+      .map((m) => ({ m, conv: byId.get(m.conversationId) }));
+  }
+
+  function foundSection(s, found) {
+    if (!found.length) return null;
+    return h('section', { class: 'mr-sec', 'aria-label': 'Messages' },
+      h('h2', { class: 'mr-h' }, 'Messages'),
+      found.slice(0, MAX_FOUND).map(({ m, conv }) => {
+        const d = convDisplay(conv, s.people);
+        const cut = snippet(m.text, s.found.query);
+        const who = m.senderId === ME ? 'You: ' : conv.type === 'group' ? `${firstName(personOf(s.people, m.senderId).name)}: ` : '';
+        return h('button', {
+          class: 'mr', type: 'button', dataset: { fk: `mr-${m.id}` },
+          onclick: () => actions.openConversation(conv.id, { jump: { id: m.id, query: s.found.query } }),
+        },
+        h('span', { class: 'mr-t' },
+          h('span', { class: 'mr-n' }, d.name),
+          h('span', { class: 'mr-tm', title: fullTime(m.createdAt) }, shortTime(m.createdAt))),
+        h('span', { class: 'mr-p' }, who, cut ? [cut.before, h('mark', null, cut.match), cut.after] : m.text));
+      }),
+      found.length > MAX_FOUND ? h('p', { class: 'mr-more' }, `Showing the newest ${MAX_FOUND} of ${found.length}. Type more to narrow it down.`) : null);
+  }
+
+  function announce(s, chats, found) {
+    const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+    const text = searching && s.found?.query === s.query.trim() ? `${count(chats, 'chat')}, ${count(found, 'message')} found` : '';
+    if (status.textContent !== text) status.textContent = text;
+  }
+
   let searching = false;
   function section(key, label, items, addLabel, onAdd) {
     if (searching && !items.length) return null;
@@ -128,27 +167,38 @@ export function initSidebar(app) {
     const style = s.settings.chatStyle;
     if (built !== style) { build(style); force = true; }
     if (!force && prev.conversations === s.conversations && prev.people === s.people && prev.activeId === s.activeId
-      && prev.filter === s.filter && prev.query === s.query) return;
+      && prev.filter === s.filter && prev.query === s.query && prev.found === s.found) return;
     prev = s;
 
     const q = s.query.trim().toLocaleLowerCase();
     searching = !!q;
     const convs = s.conversations.filter((c) => matches(c, s.people, q));
+    const settled = !q || s.found?.query === s.query.trim(); // don't say "nothing found" while still looking
 
     if (style === 'workspace') {
       const groups = convs.filter((c) => c.type === 'group');
       const directs = convs.filter((c) => c.type === 'direct');
+      const found = foundMessages(s, () => true);
+      announce(s, convs.length, found.length);
       if (!s.conversations.length) { mount(list, empty(s)); return; }
       mount(list,
         section('groups', 'Groups', groups.map((c) => wsItem(c, s)), 'New group', () => openNewGroup(app)),
         section('direct', 'Direct messages', directs.map((c) => wsItem(c, s)), 'New chat', () => openNewChat(app)),
-        q && !convs.length ? h('div', { class: 'sb-empty' }, `No chats match “${s.query}”.`) : null);
+        foundSection(s, found),
+        q && settled && !convs.length && !found.length ? h('div', { class: 'sb-empty' }, `No chats or messages match “${s.query.trim()}”.`) : null);
       return;
     }
 
     for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.f === s.filter));
-    const shown = convs.filter((c) => s.filter === 'all' || (s.filter === 'groups' ? c.type === 'group' : c.type === 'direct'));
-    mount(list, shown.length ? shown.map((c) => chatRow(c, s)) : empty(s));
+    const inFilter = (c) => s.filter === 'all' || (s.filter === 'groups' ? c.type === 'group' : c.type === 'direct');
+    const shown = convs.filter(inFilter);
+    const found = foundMessages(s, inFilter);
+    announce(s, shown.length, found.length);
+    mount(list,
+      shown.length && searching ? h('h2', { class: 'mr-h' }, 'Chats') : null,
+      shown.map((c) => chatRow(c, s)),
+      foundSection(s, found),
+      !shown.length && !found.length && settled ? empty(s) : null);
   }
 
   render(store.getState(), true);

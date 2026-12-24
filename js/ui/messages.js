@@ -4,6 +4,7 @@ import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
 import { ME } from '../repo.js';
 import { personOf } from './model.js';
+import { matcher } from '../util/find.js';
 import { clock, dayLabel, sameDay, fullTime } from '../util/time.js';
 
 const RUN_GAP = 5 * 60 * 1000;
@@ -78,4 +79,32 @@ export function focusMessage(container, node) {
   for (const m of container.querySelectorAll('.msg[tabindex="0"]')) m.tabIndex = -1;
   node.tabIndex = 0;
   node.focus({ preventScroll: false });
+}
+
+/** Highlight a query's matches inside a message without touching its DOM. Pass null to clear. */
+export function highlightText(node, query) {
+  if (typeof Highlight !== 'function' || !CSS.highlights) return; // older browsers still get the flash
+  CSS.highlights.delete('found');
+  const re = node && matcher(query, 'giu');
+  const tx = re && node.querySelector('.tx');
+  if (!tx) return;
+  const walker = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT);
+  const parts = [];
+  let text = '';
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+    if (t.parentElement.closest('.ed')) continue;
+    parts.push({ t, at: text.length });
+    text += t.data;
+  }
+  const locate = (i, end) => {
+    const p = parts.findLast((x) => (end ? x.at < i : x.at <= i));
+    return [p.t, i - p.at];
+  };
+  const ranges = [...text.matchAll(re)].map((m) => {
+    const r = new Range();
+    r.setStart(...locate(m.index, false));
+    r.setEnd(...locate(m.index + m[0].length, true));
+    return r;
+  });
+  if (ranges.length) CSS.highlights.set('found', new Highlight(...ranges));
 }

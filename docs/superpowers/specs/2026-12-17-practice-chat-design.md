@@ -130,7 +130,7 @@ Both styles share one DOM and one set of features; only CSS, scoped by `html[dat
 
 Shared behaviour:
 
-- **Sidebar order:** conversations sorted by `updatedAt`, newest first. Previews include the sender's name in groups. Search filters by chat name and member names (not message contents in v1).
+- **Sidebar order:** conversations sorted by `updatedAt`, newest first. Previews include the sender's name in groups. Search filters chats by name and member names, and lists matching **messages** below them, newest first (up to 50 shown). Choosing one opens its chat at that message, flashes it and highlights the match. Clearing the search clears the highlight.
 - **Chat header:** the name and the members. Clicking it opens edit: rename the group, add or remove members, or delete the chat.
 - **Grouping:** consecutive messages from one sender are grouped. Day separators appear between days.
 - **Message actions:** a menu or toolbar (depending on the style) offers **Edit** (edits in place; shows "edited"), **Change sender** (pick another current member; the message keeps its place and time; no "edited" marker, because it fixes a slip rather than changing the content), and **Delete** (with a confirmation).

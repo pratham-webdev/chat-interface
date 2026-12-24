@@ -39,6 +39,23 @@ function createActions(repo, store) {
   const get = () => store.getState();
   const set = (fn) => store.update(fn);
   let openSeq = 0; // the latest openConversation wins; deletes cancel in-flight opens
+  let searchSeq = 0;
+  let searchTimer = 0;
+
+  async function runSearch() {
+    const query = get().query.trim();
+    const seq = ++searchSeq;
+    if (!query) {
+      if (get().found) set((s) => { s.found = null; });
+      return;
+    }
+    const items = await repo.searchMessages(query);
+    if (seq === searchSeq) set((s) => { s.found = { query, items }; });
+  }
+  function queueSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => runSearch().catch(console.error), get().query.trim() ? 120 : 0);
+  }
 
   const actions = {
     async refreshPeople() {
@@ -50,10 +67,11 @@ function createActions(repo, store) {
       set((s) => { s.conversations = conversations; });
     },
 
-    async openConversation(id) {
+    /** jump: { id, query } scrolls to that message and highlights the query in it. */
+    async openConversation(id, { jump = null } = {}) {
       const seq = ++openSeq;
       if (!id) {
-        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; });
+        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.jump = null; });
         return;
       }
       const conv = await repo.markOpened(id);
@@ -67,6 +85,7 @@ function createActions(repo, store) {
         s.conversations = s.conversations.some((c) => c.id === id) ? replaceConv(s.conversations, conv) : [...s.conversations, conv];
         s.senderId = ME;
         s.view = 'chat';
+        s.jump = jump;
       });
       actions.setSettings({ lastConversationId: id });
     },
@@ -191,7 +210,7 @@ function createActions(repo, store) {
       set((s) => {
         s.people = new Map(people.map((p) => [p.id, p]));
         s.conversations = conversations;
-        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME;
+        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.jump = null;
       });
       actions.setSettings({ lastConversationId: null });
       return counts;
@@ -203,8 +222,22 @@ function createActions(repo, store) {
     },
 
     setFilter(filter) { set((s) => { s.filter = filter; }); },
-    setQuery(query) { set((s) => { s.query = query; }); },
+    setQuery(query) {
+      set((s) => {
+        s.query = query;
+        if (!query.trim()) s.jump = null; // also clears the highlight in the open chat
+      });
+      queueSearch();
+    },
   };
+
+  // Every send, edit, delete or import replaces the conversation list, so an open search stays current.
+  let lastConvs = get().conversations;
+  store.subscribe((s) => {
+    if (s.conversations === lastConvs) return;
+    lastConvs = s.conversations;
+    if (s.query.trim()) queueSearch();
+  });
   return actions;
 }
 
@@ -255,7 +288,7 @@ async function boot() {
 
     const store = createStore({
       people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME,
-      filter: 'all', query: '', view: 'list', settings,
+      filter: 'all', query: '', found: null, jump: null, view: 'list', settings,
     });
     const actions = createActions(repo, store);
     const app = { repo, store, actions };

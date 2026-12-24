@@ -3,7 +3,7 @@ import { h, mount, avatarEl, refocus } from './dom.js';
 import { icon } from './icons.js';
 import { ME } from '../repo.js';
 import { convDisplay, memberNames, personOf } from './model.js';
-import { renderMessages } from './messages.js';
+import { renderMessages, focusMessage, highlightText } from './messages.js';
 import { createComposer } from './composer.js';
 import { attachMessageActions } from './message-actions.js';
 import { openNewChat, openNewGroup } from './dlg-new.js';
@@ -65,13 +65,12 @@ export function initChat(app) {
     refs?.ro?.disconnect();
     // When the composer grows (long draft, "Writing as" strip) or the window resizes,
     // stay pinned to the newest message if you were already at the bottom.
-    let pinned = true;
-    msgs.addEventListener('scroll', () => { pinned = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < NEAR_BOTTOM; }, { passive: true });
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (pinned) msgs.scrollTop = msgs.scrollHeight; }) : null;
+    msgs.addEventListener('scroll', () => { refs.pinned = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < NEAR_BOTTOM; }, { passive: true });
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (refs?.pinned) msgs.scrollTop = msgs.scrollHeight; }) : null;
     ro?.observe(msgs);
     ro?.observe(inner);
     ro?.observe(composer.el);
-    refs = { convId: s.activeId, head, msgs, inner, composer, count: -1, ro };
+    refs = { convId: s.activeId, head, msgs, inner, composer, count: -1, ro, pinned: true };
     attachMessageActions(app, msgs, () => paint(store.getState(), true));
     prev = {};
   }
@@ -88,6 +87,24 @@ export function initChat(app) {
     refs.count = s.messages.length;
     if (!keepScroll && (fresh || grew || nearBottom)) el.scrollTop = el.scrollHeight;
     else el.scrollTop = top;
+    markFound(s);
+  }
+
+  const messageNode = (id) => refs.inner.querySelector(`.msg[data-id="${CSS.escape(id)}"]`);
+
+  /** Highlight the searched words in the message you jumped to (again after each repaint). */
+  function markFound(s) {
+    highlightText(s.jump ? messageNode(s.jump.id) : null, s.jump?.query);
+  }
+
+  function jumpTo(id) {
+    const node = messageNode(id);
+    if (!node) return;
+    refs.pinned = false;
+    node.scrollIntoView({ block: 'center' });
+    focusMessage(refs.inner, node);
+    node.classList.add('flash');
+    setTimeout(() => node.classList.remove('flash'), 1800);
   }
 
   function render(s) {
@@ -110,8 +127,10 @@ export function initChat(app) {
     if (isNew || prev.conv !== conv || prev.people !== s.people) mount(refs.head, header(conv, s));
     if (isNew || prev.messages !== s.messages || prev.people !== s.people || prev.memberIds !== conv.memberIds) paint(s);
     refs.composer.update(s, conv);
-    if (isNew && matchMedia('(min-width: 720px)').matches) refs.composer.focus();
-    prev = { conv, people: s.people, messages: s.messages, memberIds: conv.memberIds };
+    if (s.jump && s.jump !== prev.jump) { markFound(s); jumpTo(s.jump.id); }
+    else if (prev.jump && !s.jump) markFound(s);
+    if (isNew && !s.jump && matchMedia('(min-width: 720px)').matches) refs.composer.focus();
+    prev = { jump: s.jump, conv, people: s.people, messages: s.messages, memberIds: conv.memberIds };
   }
 
   render(store.getState());

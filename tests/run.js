@@ -2,6 +2,7 @@
 import { openDB, deleteDB } from '../js/db.js';
 import { createRepo, ME } from '../js/repo.js';
 import { createStore } from '../js/store.js';
+import { snippet } from '../js/util/find.js';
 
 const DB = 'practice-chat-test';
 const results = document.getElementById('results');
@@ -189,6 +190,30 @@ test('soft-deleted person cannot send; old messages stay', async () => {
   eq(msgs.length, 1);
   eq(msgs[0].senderId, a.id);
   assert((await r.listPeople()).find((p) => p.id === a.id).deletedAt, 'marked deleted');
+});
+
+test('search finds message text in every chat, newest first', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c1 = await r.openDirect(a.id);
+  const c2 = await r.openDirect(b.id);
+  await r.sendMessage(c1.id, ME, 'Lunch at noon?');
+  await new Promise((ok) => setTimeout(ok, 3));
+  await r.sendMessage(c2.id, b.id, 'no LUNCH\n  today (100%)');
+  const texts = async (q) => (await r.searchMessages(q)).map((m) => m.conversationId).join();
+  eq(await texts('lunch'), `${c2.id},${c1.id}`, 'both, newest first');
+  eq(await texts('lunch today'), c2.id, 'spaces match a line break');
+  eq(await texts('(100%)'), c2.id, 'symbols are literal');
+  eq(await texts('.*'), '', 'not a pattern');
+  eq(await texts('  '), '', 'blank');
+});
+
+test('search snippets keep the match and the original letters', () => {
+  const s = snippet('İstanbul is far away, but one day we should all go to the Grand Bazaar together', 'grand bazaar');
+  eq(s.match, 'Grand Bazaar');
+  assert(s.before.startsWith('…') && s.before.endsWith('to the '), s.before);
+  eq(s.after, ' together');
+  eq(snippet('nothing here', 'x'), null);
 });
 
 /* ---------------- Backup ---------------- */

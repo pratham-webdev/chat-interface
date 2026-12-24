@@ -36,6 +36,10 @@ Every visitor gets their own empty app; nobody can see anyone else's chats.
 | Tab into the messages, then ↑ / ↓ / Home / End | Move between messages |
 | Enter on a focused message | Open its actions (E edits, Delete deletes) |
 
+## Search
+
+The search box finds chats by name or member, and messages by what they say. Pick a message to jump to it in its chat.
+
 ## Tests and manual checklist
 
 Automated: run the local server and open `http://localhost:5173/tests.html` (uses a separate `practice-chat-test` database).
@@ -49,6 +53,7 @@ Manual, before a release:
 - [ ] At 375px: list and chat panes, Back button, tab bar; tapping a message opens its menu.
 - [ ] On a phone: the keyboard stays up after tapping Send, and the newest message stays visible when the keyboard opens.
 - [ ] Emoji: the button opens the picker (search, categories, recents); `:name` in the message box suggests emoji.
+- [ ] Search: a word from an old message lists it under Messages; choosing it scrolls to it and highlights the word. On a phone, Back returns to the results.
 - [ ] A 300-character unbroken word wraps.
 - [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
 - [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.

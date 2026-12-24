@@ -23,6 +23,7 @@
   --accent-ink: light-dark(#ffffff, #06231d);
   --accent-soft: light-dark(#dcf3ec, #123a33);
   --focus: var(--accent);
+  --found: light-dark(#ffe28a, #6b5410); /* search match, behind normal text */
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"]  { color-scheme: dark; }
