@@ -6,13 +6,19 @@
 <title>Practice Chat</title>
 <meta name="description" content="A private, local-only chat app for practising conversations. You write both sides.">
 <meta name="color-scheme" content="light dark">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f0f2f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c262d" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23128c76'/%3E%3Cpath d='M24 15.5a8 8 0 0 1-11.6 7.1L7.5 24l1.4-4.6A8 8 0 1 1 24 15.5z' fill='none' stroke='white' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
 <script>
-  // Apply saved theme and chat style before first paint, so the page never flashes.
+  // Apply saved appearance settings before first paint, so the page never flashes.
   try {
     var s = JSON.parse(localStorage.getItem('practice-chat:settings') || '{}');
     var r = document.documentElement;
     if (s.theme === 'light' || s.theme === 'dark') r.dataset.theme = s.theme;
+    if (['small', 'large', 'largest'].indexOf(s.textSize) >= 0) r.dataset.text = s.textSize;
+    if (s.wallpaper === false) r.dataset.wall = 'plain';
     r.dataset.style = s.chatStyle === 'workspace' ? 'workspace' : 'chat';
   } catch (e) {}
 </script>

@@ -21,7 +21,7 @@ node serve.mjs          # http://localhost:5173 (zero-dependency server included
 
 Push this repo to GitHub, then go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**. The included workflow (`.github/workflows/pages.yml`) deploys on every push to `main`.
 
-It publishes **only the app**: `index.html`, `css/` and `js/`. The design docs, mockups, tests and `serve.mjs` stay in the repo but aren't on the site. All paths are relative, so it works under `https://<you>.github.io/<repo>/`.
+It publishes **only the app**: `index.html`, `manifest.webmanifest`, `css/`, `icons/` and `js/`. The design docs, mockups, tests and `serve.mjs` stay in the repo but aren't on the site. All paths are relative, so it works under `https://<you>.github.io/<repo>/`.
 
 Every visitor gets their own empty app; nobody can see anyone else's chats.
 
@@ -30,6 +30,8 @@ Every visitor gets their own empty app; nobody can see anyone else's chats.
 | Keys | Action |
 | --- | --- |
 | Enter | Send (Shift+Enter for a new line; you can flip this in Settings) |
+| Ctrl/⌘+K | Jump to a chat, or start one |
+| ↑ in an empty message box | Edit your last message |
 | Alt+↑ / Alt+↓ | Switch who you're writing as |
 | Right-click a message | Open its menu (Shift+right-click for the browser's own) |
 | `:` then a name (e.g. `:smile`) | Search emoji; ↑/↓ to choose, Enter or Tab to insert, Esc to close |
@@ -61,6 +63,10 @@ The search box finds chats by name or member, and messages by what they say. Pic
 - **Pins:** press and hold (or right-click) a chat to pin it to the top.
 - **On a phone:** press and hold a message for its menu. Back closes whatever is open, then the chat.
 
+- **Whose turn:** a dot in the chat list marks chats where the other person wrote last. The ticks on your messages are only for looks; they turn coloured once someone has written back.
+- **Text size and background:** in Settings. Text also follows the font size set in your browser.
+- **Install it:** in Chrome or Edge, use Install app in Settings, or "Add to Home screen" in the browser menu.
+
 ## Tests and manual checklist
 
 Automated: run the local server and open `http://localhost:5173/tests.html` (uses a separate `practice-chat-test` database).
@@ -73,9 +79,15 @@ Manual, before a release:
 - [ ] A half-written message survives switching chats and reloading, and shows as a draft in the list.
 - [ ] On Android: Back closes a menu, dialog, emoji picker or edit first, then the chat, and only then leaves the app.
 - [ ] Enter vs Shift+Enter, and the inverted setting (also in the inline editor).
+- [ ] Text size: all four sizes at 320px wide, in both styles. Nothing is cut off, and the size survives a reload.
+- [ ] The browser's own font size setting changes the app's text too.
 - [ ] At 375px: list and chat panes, Back button, tab bar; round New button; pressing and holding a message opens its menu.
 - [ ] On a phone: the keyboard stays up after tapping Send, and the newest message stays visible when the keyboard opens.
 - [ ] Emoji: the button opens the picker (search, categories, recents); `:name` in the message box suggests emoji.
+- [ ] Installed on Android: own icon and window, and your chats are there.
+- [ ] Scrolled up in a long chat, the round arrow button returns to the newest message.
+- [ ] One to three emoji on their own show large.
+- [ ] Ctrl/⌘+K opens the chat switcher; ↑ in an empty box edits your last message.
 - [ ] Search: a word from an old message lists it under Messages; choosing it scrolls to it and highlights the word. On a phone, Back returns to the results.
 - [ ] A link opens in a new tab, and pressing and holding it opens the message menu instead of the link.
 - [ ] Deleting a message happens at once; Undo puts it back in the same place. Deleting several in a row offers one Undo for all of them.
@@ -92,6 +104,8 @@ Manual, before a release:
 
 ```
 index.html            app shell
+manifest.webmanifest  name and icons for installing it as an app
+icons/                the app icon
 css/                  theme tokens, base components, layout, and one file per chat style
 js/main.js            boot + actions
 js/db.js, js/repo.js  IndexedDB wrapper and domain operations

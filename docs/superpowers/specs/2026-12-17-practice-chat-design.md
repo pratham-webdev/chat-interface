@@ -182,6 +182,21 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - **Back on phones:** menus, dialogs, the emoji picker, an inline edit and the open chat each take one history entry (`js/ui/back.js`), so Back closes the topmost one.
 - **Phone chat list:** People and Settings are only in the bottom bar, New is a round button at the bottom right, and the last chat isn't highlighted.
 
+**2026-12-24, smaller improvements.**
+
+- **Your turn:** the chat list marks chats whose last message is from someone else. It isn't an unread count, and it replaces Workspace's bold for newer activity, which never showed because sending also marks a chat as opened.
+- **Install:** a web app manifest and icons. No service worker, so the app still needs a connection to load.
+- **Reading:** a jump button when scrolled up, large text for messages of one to three emoji, ticks on my messages in Chat style (decoration only), an original line pattern as wallpaper, and a short animation for new messages.
+- **Keyboard:** Ctrl/⌘+K jumps to a chat; ↑ in an empty message box edits the current sender's last message. The phone's Enter key is labelled to match the Enter-to-send setting.
+- **Workspace on phones:** list rows are 48px tall.
+
+**2026-12-24, fitting all phones.**
+
+- **Text size:** Small, Default, Large or Largest (90, 100, 115 and 130%), saved as `textSize`. Font sizes are in rem, so the setting adds to the browser's own font size. New CSS should use rem for text and minimum heights, not fixed ones, for anything holding text. Fields on phones never go below 16px.
+- **Background pattern:** can be turned off (`wallpaper`).
+- **Screens:** the layout keeps clear of notches and gesture bars, has tighter spacing below 380px wide, and the emoji picker shrinks on short screens.
+- **Left out on purpose:** list density, font choice, accent colours and a motion switch. Motion already follows the phone's reduced-motion setting.
+
 **2026-12-24, replies, reactions and pins.**
 
 - **Replies:** a message may have `replyTo`, the id of a message in the same chat. The quote is drawn from the original as it is now, so edits show, and it reads "Original message deleted" when that has gone. Started from the menu, with R, or by swiping right on touch (from 24px in, so the system's back gesture still works).

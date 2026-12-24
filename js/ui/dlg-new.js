@@ -32,7 +32,7 @@ export function openNewChat(app) {
       ? people.map((p) => h('button', { class: 'pick', type: 'button', role: 'listitem', onclick: () => start(p.id) },
         avatarEl(p, 'm'),
         h('span', { class: 'pick-n' }, p.name, p.about ? h('span', { class: 'prow-a' }, p.about) : null),
-        directWith.has(p.id) ? h('span', { class: 'muted', style: { fontSize: '12.5px' } }, 'Open chat') : null))
+        directWith.has(p.id) ? h('span', { class: 'muted', style: { fontSize: '.7813rem' } }, 'Open chat') : null))
       : h('p', { class: 'empty-note' }, activeOthers(s).length ? 'No one matches.' : 'No people yet. Add someone to chat with.'));
   };
   render();

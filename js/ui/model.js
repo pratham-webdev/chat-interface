@@ -28,6 +28,11 @@ export function memberNames(conv, people, { youLabel = 'You' } = {}) {
   return [...others.map((p) => p.name + (p.deletedAt ? ' (deleted)' : '')), youLabel];
 }
 
+/** The other side wrote last, so it's your turn to reply. */
+export function isYourTurn(conv, people) {
+  return !!conv.lastMessage && conv.lastMessage.senderId !== ME && !isReadOnly(conv, people);
+}
+
 export function firstName(name) {
   return String(name).split(/\s+/)[0];
 }
