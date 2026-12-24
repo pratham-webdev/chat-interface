@@ -78,7 +78,7 @@
 [data-style="workspace"] .msgs-inner { padding: 8px 0 12px; }
 [data-style="workspace"] .day { display: flex; align-items: center; margin: 14px 0 6px; }
 [data-style="workspace"] .day::before, [data-style="workspace"] .day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-[data-style="workspace"] .day span { border: 1px solid var(--line); border-radius: 999px; padding: 3px 14px; font-size: .8125rem; font-weight: 600; background: var(--panel); }
+[data-style="workspace"] .day > * { border: 1px solid var(--line); border-radius: 999px; padding: 3px 14px; font-size: .8125rem; font-weight: 600; background: var(--panel); }
 
 /* Message rows */
 [data-style="workspace"] .rm { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 10px; padding: 3px 20px; }
@@ -197,3 +197,10 @@
 [data-style="workspace"] .rec .send { width: 44px; height: 36px; }
 [data-style="workspace"] .vo { margin: 4px 0; padding: 6px 10px 6px 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 [data-style="workspace"] .sb-empty .link { color: #7fd8c4; }
+
+/* Where the thread covers the chat, the search bar stays on top of both. */
+@media (max-width: 1099.98px) {
+  #app[data-finding][data-thread] #chat { z-index: 1; }
+  #app[data-finding][data-thread] #chat .findbar { visibility: visible; }
+  #app[data-finding] #thread .msgs { margin-top: var(--find-h, 52px); }
+}

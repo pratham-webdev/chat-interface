@@ -102,8 +102,8 @@ export function initThread(app) {
     if (target && s.jump.id !== id) {
       refs.pinned = false;
       mark(s);
-      flash(refs.inner, target);
-    } else if (isNew && !touch.matches) refs.composer.focus();
+      flash(refs.inner, target, s.jump);
+    } else if (isNew && !s.jump?.quiet && !touch.matches) refs.composer.focus();
     prev = { conv, people: s.people, messages: s.messages, jump: s.jump };
   }
 
