@@ -99,7 +99,8 @@
 [data-style="chat"] .send { grid-area: send; width: 44px; height: 44px; border-radius: 50%; }
 
 /* Large emoji, "your turn" and ticks */
-[data-style="chat"] .bm[data-big] .tx { display: inline-block; padding: 2px 0; }
+[data-style="chat"] .bm[data-big] .tx { display: inline-block; vertical-align: bottom; padding: 2px 0; }
+[data-style="chat"] .bm[data-big] .tm { float: none; display: inline-block; vertical-align: bottom; margin-bottom: 0; }
 [data-style="chat"] .cv-b { display: flex; align-items: center; gap: 8px; }
 [data-style="chat"] .cv-b .cv-p { flex: 1; }
 [data-style="chat"] .cv.turn .cv-n { font-weight: 650; }
