@@ -5,6 +5,7 @@ A private, local-only chat app for practising conversations. You create pretend 
 - **Two looks:** *Chat style* (a personal messenger) and *Workspace style* (a team tool). Switch in Settings.
 - **Light, dark or system theme.**
 - **Nothing leaves your browser.** Chats, photos and voice messages are stored in your browser's IndexedDB and settings in localStorage. There's no server, no account, no analytics and no third-party requests.
+- **Works offline** after the first visit. With a connection you always get the newest version.
 - **Back up with Export / Import** in Settings, because clearing your browser data deletes your chats.
 
 ## Run it locally
@@ -121,6 +122,7 @@ Manual, before a release:
 - [ ] Search in a chat, in both styles, with a match inside a thread at phone size.
 - [ ] Profile pages: a person, a group, a member and back, a deleted person, someone without a chat. At desktop and phone size, closing with Back and Esc.
 - [ ] Voice message: pause, wait, continue, send. The length leaves out the pause, and it plays without a gap.
+- [ ] Offline, on the live site: open it twice, turn on airplane mode, reload: it opens with your chats. After a change is published, the next online visit shows it.
 - [ ] A 300-character unbroken word wraps.
 - [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
 - [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.

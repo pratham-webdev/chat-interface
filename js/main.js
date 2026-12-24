@@ -11,6 +11,7 @@ import { initRail } from './ui/rail.js';
 import { initSidebar } from './ui/sidebar.js';
 import { initChat } from './ui/chat.js';
 import { placeToasts } from './ui/toast.js';
+import { workOffline } from './offline.js';
 import { initInfo } from './ui/info.js';
 import { initThread } from './ui/thread.js';
 import { trackViewport } from './ui/viewport.js';
@@ -424,6 +425,7 @@ async function boot() {
     if (last && matchMedia(WIDE).matches && store.getState().conversations.some((c) => c.id === last)) {
       await actions.openConversation(last);
     }
+    workOffline();
   } catch (e) {
     storageUnavailable(e);
   }
