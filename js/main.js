@@ -1,6 +1,6 @@
 // Boot sequence and app actions. Views read state from the store and call actions; actions call the repo.
 import { openDB } from './db.js';
-import { createRepo, ME } from './repo.js';
+import { createRepo, ME, byListOrder } from './repo.js';
 import { createStore } from './store.js';
 import { loadSettings, saveSettings, clearSettings, applySettings } from './settings.js';
 import { acquireTab } from './tabguard.js';
@@ -21,7 +21,7 @@ const WIDE = '(min-width: 720px)';
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 
 function sortConvs(list) {
-  return [...list].sort((a, b) => b.updatedAt - a.updatedAt);
+  return [...list].sort(byListOrder);
 }
 function replaceConv(list, conv) {
   return sortConvs([...list.filter((c) => c.id !== conv.id), conv]);
@@ -76,7 +76,7 @@ function createActions(repo, store) {
     async openConversation(id, { jump = null } = {}) {
       const seq = ++openSeq;
       if (!id) {
-        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; });
+        set((s) => { s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; });
         return;
       }
       const conv = await repo.markOpened(id);
@@ -93,6 +93,7 @@ function createActions(repo, store) {
         s.drafts = allDrafts();
         s.view = 'chat';
         s.jump = jump;
+        s.replyTo = null;
       });
       actions.setSettings({ lastConversationId: id });
     },
@@ -106,15 +107,34 @@ function createActions(repo, store) {
     },
 
     async send(text) {
-      const { activeId, senderId } = get();
-      const { message, conversation } = await repo.sendMessage(activeId, senderId, text);
+      const { activeId, senderId, replyTo } = get();
+      const { message, conversation } = await repo.sendMessage(activeId, senderId, text, { replyTo });
       set((s) => {
         if (s.activeId === conversation.id) s.messages = [...s.messages, message];
         s.conversations = replaceConv(s.conversations, conversation);
         // Back to you after every message, unless you chose to stay as this person.
         if (!s.senderLocked && s.activeId === conversation.id) s.senderId = ME;
+        if (s.replyTo === replyTo) s.replyTo = null;
       });
       return message;
+    },
+    /** Answer a message: the next one you send quotes it. Null cancels. */
+    setReply(id) {
+      set((s) => { s.replyTo = id; });
+    },
+    /** Scroll to a message in the open chat. */
+    showMessage(id) {
+      set((s) => { s.jump = { id, query: '' }; });
+    },
+    /** React as whoever you're writing as. Chat style keeps one reaction each; Workspace style allows several. */
+    async react(id, emoji) {
+      const { senderId, settings } = get();
+      const { message } = await repo.toggleReaction(id, senderId, emoji, { single: settings.chatStyle === 'chat' });
+      set((s) => { s.messages = s.messages.map((m) => (m.id === id ? message : m)); });
+    },
+    async setPinned(id, pinned) {
+      const conv = await repo.setPinned(id, pinned);
+      set((s) => { s.conversations = replaceConv(s.conversations, conv); });
     },
     setSender(id) {
       set((s) => { s.senderId = id; if (id === ME) s.senderLocked = false; });
@@ -150,6 +170,7 @@ function createActions(repo, store) {
       const { message, conversation } = await repo.deleteMessage(id);
       set((s) => {
         s.messages = s.messages.filter((m) => m.id !== id);
+        if (s.replyTo === id) s.replyTo = null;
         s.conversations = replaceConv(s.conversations, conversation);
       });
       return message;
@@ -240,7 +261,7 @@ function createActions(repo, store) {
       set((s) => {
         s.people = new Map(people.map((p) => [p.id, p]));
         s.conversations = conversations;
-        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null;
+        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null;
       });
       actions.setSettings({ lastConversationId: null });
       return counts;
@@ -319,7 +340,7 @@ async function boot() {
 
     const store = createStore({
       people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME, senderLocked: false, drafts: allDrafts(),
-      filter: 'all', query: '', found: null, jump: null, view: 'list', settings,
+      filter: 'all', query: '', found: null, jump: null, replyTo: null, view: 'list', settings,
     });
     const actions = createActions(repo, store);
     const app = { repo, store, actions };

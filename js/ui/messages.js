@@ -2,6 +2,7 @@
 // Chat style: tailed bubbles, mine on the right. Workspace style: full-width rows with name and time.
 import { h, mount, avatarEl } from './dom.js';
 import { icon } from './icons.js';
+import { plainText } from '../util/format.js';
 import { richText } from './richtext.js';
 import { ME } from '../repo.js';
 import { personOf } from './model.js';
@@ -17,28 +18,54 @@ function nameOf(p) {
   return p.deletedAt ? `${p.name} (deleted)` : p.name;
 }
 
+/** The message this one answers, quoted above it. Tapping it goes there. */
+function quote(m, { byId, people }) {
+  if (!m.replyTo) return null;
+  const o = byId.get(m.replyTo);
+  if (!o) return h('div', { class: 'rq gone' }, 'Original message deleted');
+  const p = personOf(people, o.senderId);
+  return h('button', { class: 'rq', type: 'button', tabindex: '-1', dataset: { act: 'goto', to: o.id, c: p.color }, 'aria-label': `In reply to ${o.senderId === ME ? 'you' : p.name}: ${quoteText(o)}` },
+    h('span', { class: 'rq-n' }, o.senderId === ME ? 'You' : nameOf(p)),
+    h('span', { class: 'rq-t' }, quoteText(o)));
+}
+export const quoteText = (m) => plainText(m.text).replace(/\s+/g, ' ').trim().slice(0, 300);
+
+function reactions(m, { people, style }) {
+  if (!m.reactions?.length) return null;
+  return h('div', { class: 'rx', role: 'group', 'aria-label': 'Reactions' },
+    m.reactions.map((r) => {
+      const names = r.by.map((id) => (id === ME ? 'You' : personOf(people, id).name)).join(', ');
+      return h('button', {
+        class: `rx-i${r.by.includes(ME) ? ' mine' : ''}`, type: 'button', tabindex: '-1', title: names,
+        'aria-label': `${r.emoji} ${names}`, dataset: { act: 'toggle-reaction', emoji: r.emoji },
+      }, h('span', { class: 'rx-e' }, r.emoji), r.by.length > 1 || style === 'workspace' ? h('span', { class: 'rx-c' }, String(r.by.length)) : null);
+    }));
+}
+
 /** data-big: how many emoji, for messages that are nothing else. */
 function big(m) {
   const n = emojiCount(m.text);
   return n ? { big: n } : {};
 }
 
-function bubble(m, p, { first, last, group, answered }) {
+function bubble(m, p, { first, last, group, answered, ctx }) {
   const me = m.senderId === ME;
   return h('div', {
-    class: `msg bm${me ? ' me' : ''}${first ? ' first' : ''}${last ? ' last' : ''}`,
+    class: `msg bm${m.reactions?.length ? ' has-rx' : ''}${me ? ' me' : ''}${first ? ' first' : ''}${last ? ' last' : ''}`,
     dataset: { id: m.id, c: p.color, ...big(m) }, tabindex: '-1',
   },
   h('div', { class: 'b' },
     !me && group && first ? h('div', { class: `who${p.deletedAt ? ' deleted' : ''}` }, nameOf(p)) : null,
+    quote(m, ctx),
     h('span', { class: 'tx' }, richText(m.text)),
     h('span', { class: 'tm', title: fullTime(m.createdAt) }, m.editedAt ? 'edited · ' : '', clock(m.createdAt),
       // Purely for looks: they turn coloured once someone has written back.
       me ? h('span', { class: `ticks${answered ? ' seen' : ''}`, 'aria-hidden': 'true' }, icon('ticks', 15)) : null),
-    h('button', { class: 'act', type: 'button', tabindex: '-1', 'aria-label': 'Message actions', 'aria-haspopup': 'menu', dataset: { act: 'menu' } }, icon('down', 16))));
+    h('button', { class: 'act', type: 'button', tabindex: '-1', 'aria-label': 'Message actions', 'aria-haspopup': 'menu', dataset: { act: 'menu' } }, icon('down', 16)),
+    reactions(m, ctx)));
 }
 
-function row(m, p, { first }) {
+function row(m, p, { first, ctx }) {
   const me = m.senderId === ME;
   const tool = (act, ic, label, cls = '') => h('button', { class: cls, type: 'button', tabindex: '-1', title: label, 'aria-label': label, dataset: { act } }, icon(ic, 16));
   return h('div', {
@@ -50,8 +77,12 @@ function row(m, p, { first }) {
       h('b', { class: p.deletedAt ? 'deleted' : null }, me ? p.name : nameOf(p)),
       me ? h('span', { class: 'you' }, 'you') : null,
       h('span', { class: 'tm', title: fullTime(m.createdAt) }, clock(m.createdAt))) : null,
-    h('div', { class: 'tx' }, richText(m.text), m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null)),
+    quote(m, ctx),
+    h('div', { class: 'tx' }, richText(m.text), m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null),
+    reactions(m, ctx)),
   h('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Message actions' },
+    tool('react', 'smileplus', 'Add reaction'),
+    tool('reply', 'reply', 'Reply'),
     tool('copy', 'copy', 'Copy'),
     tool('edit', 'pen', 'Edit'),
     tool('swap', 'swap', 'Change sender'),
@@ -69,6 +100,7 @@ export function renderMessages(container, { messages, people, conv, style }) {
   }
   const group = conv.type === 'group';
   const nodes = [];
+  const ctx = { people, style, byId: new Map(messages.map((m) => [m.id, m])) };
   const lastReply = messages.findLastIndex((m) => m.senderId !== ME);
   messages.forEach((m, i) => {
     const prev = messages[i - 1];
@@ -77,7 +109,7 @@ export function renderMessages(container, { messages, people, conv, style }) {
     const p = personOf(people, m.senderId);
     const first = !sameRun(prev, m);
     const last = !sameRun(m, next);
-    nodes.push(style === 'workspace' ? row(m, p, { first }) : bubble(m, p, { first, last, group, answered: i < lastReply }));
+    nodes.push(style === 'workspace' ? row(m, p, { first, ctx }) : bubble(m, p, { first, last, group, answered: i < lastReply, ctx }));
   });
   mount(container, nodes);
   // Roving tabindex: the message list is one Tab stop; arrow keys move between messages.
@@ -85,14 +117,17 @@ export function renderMessages(container, { messages, people, conv, style }) {
   if (msgs.length) setTabStop(container, msgs[msgs.length - 1]);
 }
 
-/** Make node the list's single Tab stop. Tab then moves on through its links. */
+// Things inside a message you can Tab to, once it's the current message.
+const INNER = '.tx a, button.rq, .rx-i';
+
+/** Make node the list's single Tab stop. Tab then moves on through its links, quote and reactions. */
 export function setTabStop(container, node) {
   for (const m of container.querySelectorAll('.msg[tabindex="0"]')) {
     m.tabIndex = -1;
-    for (const a of m.querySelectorAll('.tx a')) a.tabIndex = -1;
+    for (const a of m.querySelectorAll(INNER)) a.tabIndex = -1;
   }
   node.tabIndex = 0;
-  for (const a of node.querySelectorAll('.tx a')) a.tabIndex = 0;
+  for (const a of node.querySelectorAll(INNER)) a.tabIndex = 0;
 }
 
 /** Make node the list's single Tab stop and focus it. */

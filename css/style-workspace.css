@@ -144,3 +144,9 @@
 
 /* Narrow phones: the member faces in the header give their room to the name */
 @media (max-width: 379.98px) { [data-style="workspace"] .ch-stack .av { display: none; } [data-style="workspace"] .ch-stack { padding-left: 8px; } [data-style="workspace"] .ch-stack .n { margin-left: 0; } }
+
+/* Replies and reactions */
+[data-style="workspace"] .rq { max-width: 640px; }
+[data-style="workspace"] .rx { margin: 5px 0 3px; }
+[data-style="workspace"] .rx-i.mine { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+[data-style="workspace"] .rbar { border: 1px solid var(--line); border-left: 4px solid var(--a); }

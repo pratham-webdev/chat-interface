@@ -27,7 +27,7 @@ messenger, without real people on the other end.
 
 - No networking, accounts, sync or multi-device support.
 - No AI or scripted auto-replies. The user writes both sides.
-- No attachments, voice, reactions or threads in v1.
+- No attachments, voice, reactions or threads in v1. (Reactions came later; see *Changes since v1*.)
 - No notifications or unread badges. With a single author they add nothing.
 
 ## Anti-goals (failure even if it "works")
@@ -196,6 +196,14 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - **Background pattern:** can be turned off (`wallpaper`).
 - **Screens:** the layout keeps clear of notches and gesture bars, has tighter spacing below 380px wide, and the emoji picker shrinks on short screens.
 - **Left out on purpose:** list density, font choice, accent colours and a motion switch. Motion already follows the phone's reduced-motion setting.
+
+**2026-12-24, replies, reactions and pins.**
+
+- **Replies:** a message may have `replyTo`, the id of a message in the same chat. The quote is drawn from the original as it is now, so edits show, and it reads "Original message deleted" when that has gone. Started from the menu, with R, or by swiping right on touch (from 24px in, so the system's back gesture still works).
+- **Reactions:** a message may have `reactions: [{ emoji, by: [personId] }]`. You react as whoever you're writing as, and that doesn't use up a "one message" switch. Chat style keeps one reaction per person; Workspace style allows several. A reaction isn't an edit and doesn't move the chat up the list.
+- **Pins:** a conversation may have `pinnedAt`. Pinned chats come first, latest pin on top; Workspace style lists them in a **Pinned** section. Pinning is in the chat's menu (long press or right-click).
+- **Backups:** the new fields are optional and the backup version stays 1. Older backups import unchanged. Malformed new fields are dropped rather than failing the import.
+- `js/ui/press.js` holds the long press, right-click and swipe handling for both messages and the chat list.
 
 ## Left to the builder
 

@@ -82,7 +82,7 @@ export function initChat(app) {
     ro?.observe(inner);
     ro?.observe(composer.el);
     refs = { convId: s.activeId, head, msgs, inner, composer, count: -1, ro, pinned: true };
-    const messageActions = attachMessageActions(app, msgs, () => paint(store.getState(), true));
+    const messageActions = attachMessageActions(app, msgs, () => paint(store.getState(), true), { onReply: () => refs?.composer.focus() });
     prev = {};
   }
 

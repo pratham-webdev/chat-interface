@@ -238,6 +238,74 @@ test('search snippets keep the match and the original letters', () => {
   eq(snippet('nothing here', 'x'), null);
 });
 
+/* ---------------- Replies, reactions, pins ---------------- */
+
+test('a reply keeps its original, only within the same chat', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c = await r.openDirect(a.id);
+  const d = await r.openDirect(b.id);
+  const { message: q } = await r.sendMessage(c.id, a.id, 'Coming?');
+  eq((await r.sendMessage(c.id, ME, 'Yes', { replyTo: q.id })).message.replyTo, q.id);
+  assert(!('replyTo' in (await r.sendMessage(d.id, ME, 'x', { replyTo: q.id })).message), 'other chat');
+  assert(!('replyTo' in (await r.sendMessage(c.id, ME, 'x', { replyTo: 'gone' })).message), 'missing');
+});
+
+test('reactions toggle per person; single replaces', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c = await r.openDirect(a.id);
+  const { message: m } = await r.sendMessage(c.id, ME, 'hi');
+  const show = (x) => (x.message.reactions ?? []).map((q) => `${q.emoji}${q.by.length}`).join(' ');
+  eq(show(await r.toggleReaction(m.id, ME, '👍')), '👍1');
+  eq(show(await r.toggleReaction(m.id, a.id, '👍')), '👍2');
+  eq(show(await r.toggleReaction(m.id, ME, '❤️')), '👍2 ❤️1');
+  eq(show(await r.toggleReaction(m.id, ME, '😂', { single: true })), '👍1 😂1');
+  eq(show(await r.toggleReaction(m.id, ME, '😂', { single: true })), '👍1');
+  const last = await r.toggleReaction(m.id, a.id, '👍');
+  assert(!('reactions' in last.message) && !last.message.editedAt, 'clean again, not edited');
+  await rejects(r.toggleReaction(m.id, b.id, '👍'), 'NOT_A_MEMBER');
+  await rejects(r.toggleReaction(m.id, ME, 'lol'), 'BAD_REACTION');
+});
+
+test('pinned chats come first and survive new messages', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c = await r.openDirect(a.id);
+  const d = await r.openDirect(b.id);
+  await r.setPinned(c.id, true);
+  await r.sendMessage(d.id, ME, 'newer');
+  await r.sendMessage(c.id, ME, 'x');
+  await r.sendMessage(d.id, ME, 'newest');
+  eq((await r.listConversations())[0].id, c.id);
+  await r.setPinned(c.id, false);
+  eq((await r.listConversations())[0].id, d.id);
+});
+
+test('replies, reactions and pins survive a backup; bad ones are dropped', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c = await r.openDirect(a.id);
+  const d = await r.openDirect(b.id);
+  const { message: q } = await r.sendMessage(c.id, a.id, 'Coming?');
+  const { message: y } = await r.sendMessage(c.id, ME, 'Yes', { replyTo: q.id });
+  const { message: o } = await r.sendMessage(d.id, ME, 'other');
+  await r.toggleReaction(y.id, a.id, '🎉');
+  await r.setPinned(c.id, true);
+  const data = JSON.parse(JSON.stringify(await r.exportAll()));
+  await r.importAll(data);
+  const back = async (id) => (await r.exportAll()).messages.find((m) => m.id === id);
+  eq(JSON.stringify(await back(y.id)), JSON.stringify(data.messages.find((m) => m.id === y.id)));
+  assert((await r.listConversations())[0].pinnedAt, 'pin kept');
+  const bad = data.messages.find((m) => m.id === y.id);
+  bad.replyTo = o.id;
+  bad.reactions = [{ emoji: '🎉', by: ['nobody', ME, ME] }, { emoji: 'words', by: [ME] }, null, { emoji: '👍', by: [] }];
+  await r.importAll(data);
+  const m = await back(y.id);
+  assert(!('replyTo' in m), 'reply into another chat dropped');
+  eq(JSON.stringify(m.reactions), JSON.stringify([{ emoji: '🎉', by: [ME] }]));
+});
+
 /* ---------------- Formatting ---------------- */
 
 const html = (text) => { const d = document.createElement('div'); d.append(...richText(text).flat(Infinity)); return d.innerHTML; };

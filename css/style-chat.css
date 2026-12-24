@@ -123,3 +123,12 @@
   [data-style="chat"] .composer textarea.in { padding-inline: 11px; }
   [data-style="chat"] .cv { gap: 11px; padding-inline: 12px; }
 }
+
+/* Replies, reactions and pins */
+[data-style="chat"] .bm { position: relative; }
+[data-style="chat"] .bm .rx { clear: both; position: relative; margin: 0 0 -20px; padding-top: 3px; }
+[data-style="chat"] .bm.has-rx { margin-bottom: 16px; }
+[data-style="chat"] .bm.me .rx { justify-content: flex-end; }
+[data-style="chat"] .rx-i { padding: 0 7px; box-shadow: 0 1px 1px rgb(0 0 0 / .1); }
+[data-style="chat"] .cv-t .cv-n { flex: 1; }
+[data-style="chat"] .cv-pin { flex: none; align-self: center; color: var(--ink-3); }

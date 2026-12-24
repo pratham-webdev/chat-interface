@@ -37,7 +37,7 @@ Every visitor gets their own empty app; nobody can see anyone else's chats.
 | `:` then a name (e.g. `:smile`) | Search emoji; ↑/↓ to choose, Enter or Tab to insert, Esc to close |
 | Esc | Close a menu or dialog, cancel an edit |
 | Tab into the messages, then ↑ / ↓ / Home / End | Move between messages |
-| Enter on a focused message | Open its actions (E edits, Delete deletes, Ctrl/⌘+Z undoes a delete while Undo is showing) |
+| Enter on a focused message | Open its actions (R replies, E edits, Delete deletes, Ctrl/⌘+Z undoes a delete while Undo is showing) |
 
 ## Search
 
@@ -58,6 +58,9 @@ The search box finds chats by name or member, and messages by what they say. Pic
 
 - **Writing as someone else:** in a direct chat, tap the picture beside the message box to swap. In a group, tap a face above the box. You go back to yourself after each message; press **Stay** to keep writing as that person.
 - **Drafts:** half-written messages are saved for each chat, on this device, and marked in the chat list.
+- **Replies:** choose Reply in a message's menu, or swipe the message right on a phone. Tap a quote to go to the original.
+- **Reactions:** the row of emoji at the top of a message's menu. You react as whoever you're writing as; tap a reaction to add or take back yours. Chat style keeps one reaction per person, Workspace style allows several.
+- **Pins:** press and hold (or right-click) a chat to pin it to the top.
 - **On a phone:** press and hold a message for its menu. Back closes whatever is open, then the chat.
 
 - **Whose turn:** a dot in the chat list marks chats where the other person wrote last. The ticks on your messages are only for looks; they turn coloured once someone has written back.
@@ -88,6 +91,9 @@ Manual, before a release:
 - [ ] Search: a word from an old message lists it under Messages; choosing it scrolls to it and highlights the word. On a phone, Back returns to the results.
 - [ ] A link opens in a new tab, and pressing and holding it opens the message menu instead of the link.
 - [ ] Deleting a message happens at once; Undo puts it back in the same place. Deleting several in a row offers one Undo for all of them.
+- [ ] Reply from the menu and by swiping right; the quote shows above, jumps to the original, and says so if the original was deleted. Scrolling up and down never triggers a swipe.
+- [ ] React from the menu and with More emoji, as yourself and as someone else, in both styles.
+- [ ] Pin a chat with a long press and a right-click; it stays on top when another chat gets a message.
 - [ ] A 300-character unbroken word wraps.
 - [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
 - [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.
