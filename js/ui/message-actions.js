@@ -44,14 +44,16 @@ export function attachMessageActions(app, list, repaint) {
   }
   const indexOf = (id) => [...list.querySelectorAll('.msg')].findIndex((n) => n.dataset.id === id);
 
-  function startEdit(node) {
+  /** done: runs after the edit is saved or cancelled, instead of focusing the message. */
+  function startEdit(node, done) {
     const m = msgOf(node.dataset.id);
     if (!m || node.classList.contains('editing')) return;
     const tx = node.querySelector('.tx');
     const ta = h('textarea', { class: 'ip edit-ta', rows: '2', 'aria-label': 'Edit message' });
     ta.value = m.text;
     let releaseBack = () => {};
-    const cancel = () => { releaseBack(); repaint(); restoreFocus(m.id); };
+    const cancel = () => { releaseBack(); repaint(); finish(); };
+    const finish = () => (done ? setTimeout(done, 0) : restoreFocus(m.id));
     const save = async () => {
       const value = ta.value;
       if (!value.trim()) {
@@ -62,7 +64,7 @@ export function attachMessageActions(app, list, repaint) {
         return;
       }
       if (value === m.text) { cancel(); return; }
-      try { await actions.editMessage(m.id, value); releaseBack(); restoreFocus(m.id); } catch (e) { toastError(e); }
+      try { await actions.editMessage(m.id, value); releaseBack(); finish(); } catch (e) { toastError(e); }
     };
     const editor = h('div', { class: 'edit-box' }, ta,
       h('div', { class: 'edit-x' },
@@ -124,7 +126,7 @@ export function attachMessageActions(app, list, repaint) {
    */
   const ACTIONS = [
     { id: 'copy', label: 'Copy', icon: 'copy', run: copy },
-    { id: 'edit', label: 'Edit', icon: 'pen', run: startEdit },
+    { id: 'edit', label: 'Edit', icon: 'pen', run: (node) => startEdit(node) },
     { id: 'swap', label: 'Change sender…', icon: 'swap', show: (c) => !c.readOnly, run: chooseSender },
     { id: 'delete', label: 'Delete', icon: 'trash', danger: true, sep: true, run: remove },
   ];
@@ -215,4 +217,16 @@ export function attachMessageActions(app, list, repaint) {
       startEdit(node);
     }
   });
+
+  return {
+    /** Edit the newest message from this sender (the up arrow in an empty message box). */
+    editLast(senderId, done) {
+      const m = store.getState().messages.findLast((x) => x.senderId === senderId);
+      const node = m && byId(m.id);
+      if (!node) return false;
+      startEdit(node, done);
+      node.scrollIntoView({ block: 'nearest' });
+      return true;
+    },
+  };
 }

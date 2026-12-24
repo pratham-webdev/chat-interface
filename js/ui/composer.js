@@ -14,12 +14,12 @@ const clip = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const touch = matchMedia('(hover: none)');
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-export function createComposer(app, { convId }) {
+export function createComposer(app, { convId, onEditLast }) {
   const { store, actions } = app;
   let sending = false;
   let prev = {};
 
-  const ta = h('textarea', { class: 'in', rows: '1', 'aria-label': 'Message', enterkeyhint: 'send' });
+  const ta = h('textarea', { class: 'in', rows: '1', 'aria-label': 'Message' });
   ta.value = getDraft(convId);
   const strip = h('div', { class: 'as-strip', role: 'group', 'aria-label': 'Who you’re writing as' });
   const chip = h('button', { class: 'sender-chip', type: 'button' });
@@ -147,6 +147,7 @@ export function createComposer(app, { convId }) {
       actions.cycleSender(e.key === 'ArrowUp' ? -1 : 1);
       return;
     }
+    if (e.key === 'ArrowUp' && !ta.value && !e.shiftKey && !e.ctrlKey && !e.metaKey && onEditLast?.()) { e.preventDefault(); return; }
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
     const enterToSend = store.getState().settings.enterToSend;
     const modifier = e.ctrlKey || e.metaKey;
@@ -209,6 +210,7 @@ export function createComposer(app, { convId }) {
     chip.setAttribute('aria-label', `Writing as ${other ? sender.name : 'yourself'}. Switch to ${next}`);
     chip.title = `Write as ${next} (Alt+↑/↓)`;
     ta.placeholder = other ? `Message as ${clip(firstName(sender.name), 16)}` : `Message ${d.group && s.settings.chatStyle === 'workspace' ? '#' : ''}${clip(d.name)}`;
+    ta.setAttribute('enterkeyhint', s.settings.enterToSend ? 'send' : 'enter');
     const sendKeys = s.settings.enterToSend ? [h('kbd', null, 'Shift'), ' ', h('kbd', null, 'Enter'), ' new line'] : [h('kbd', null, isMac ? '⌘' : 'Ctrl'), ' ', h('kbd', null, 'Enter'), ' send'];
     mount(hint, h('kbd', null, 'Alt'), ' ', h('kbd', null, '↑'), h('kbd', null, '↓'), ' switch sender · ', sendKeys);
     autosize();

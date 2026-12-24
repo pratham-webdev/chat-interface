@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { openDialog, confirmDialog } from './dialogs.js';
 import { openPersonForm } from './dlg-people.js';
 import { ME } from '../repo.js';
+import { canInstall, install, onInstallChange } from './install.js';
 import { toast, toastError } from './toast.js';
 
 function pressedGroup(container, attr, value) {
@@ -40,7 +41,14 @@ export function openSettings(app) {
       h('button', { class: 'btn btn-s', type: 'button', onclick: () => openPersonForm(app, store.getState().people.get(ME)) }, 'Edit'));
   };
   paintProfile(s0);
-  const unsub = store.subscribe(paintProfile);
+  const installRow = h('div', { class: 'dlg-section' });
+  const paintInstall = () => {
+    installRow.hidden = !canInstall();
+    mount(installRow, h('h3', null, 'App'), h('p', { class: 'f-help' }, 'Open Practice Chat from its own icon, in its own window.'),
+      h('div', null, h('button', { class: 'btn btn-s', type: 'button', onclick: install }, icon('download', 16), 'Install app')));
+  };
+  paintInstall();
+  const unsubs = [store.subscribe(paintProfile), onInstallChange(paintInstall)];
 
   const file = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: async (e) => {
     const f = e.target.files[0];
@@ -90,6 +98,7 @@ export function openSettings(app) {
         h('h3', null, 'Messages'),
         h('label', { class: 'switch' }, h('span', null, 'Press Enter to send', h('br'), h('span', { class: 'f-help' }, 'When off, Enter adds a new line and Ctrl/⌘+Enter sends.')), enter)),
       h('div', { class: 'dlg-section' }, h('h3', null, 'You'), profile),
+      installRow,
       h('div', { class: 'dlg-section' },
         h('h3', null, 'Backup'),
         h('p', { class: 'f-help' }, 'Your chats live only in this browser. Export a backup file now and then; clearing site data deletes them.'),
@@ -102,6 +111,6 @@ export function openSettings(app) {
         h('div', null, h('button', { class: 'btn btn-s danger', type: 'button', onclick: deleteEverything }, icon('trash', 16), 'Delete all data…'))),
     ],
     actions: [{ label: 'Done', kind: 'primary' }],
-  }).finally(unsub);
+  }).finally(() => unsubs.forEach((fn) => fn()));
 }
 

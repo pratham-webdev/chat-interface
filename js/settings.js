@@ -43,9 +43,14 @@ export function clearSettings() {
   try { localStorage.removeItem(KEY); } catch { /* ignore */ }
 }
 
+const THEME_COLORS = { light: '#f0f2f5', dark: '#1c262d' };
+
 export function applySettings(s) {
   const root = document.documentElement;
   if (s.theme === 'system') delete root.dataset.theme;
   else root.dataset.theme = s.theme;
   root.dataset.style = s.chatStyle;
+  // The phone's status bar follows the theme you picked, not only the system's.
+  const metas = document.querySelectorAll('meta[name="theme-color"]');
+  metas.forEach((m, i) => { m.content = THEME_COLORS[s.theme] || THEME_COLORS[i ? 'dark' : 'light']; });
 }

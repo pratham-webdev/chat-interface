@@ -12,6 +12,8 @@ import { initSidebar } from './ui/sidebar.js';
 import { initChat } from './ui/chat.js';
 import { trackViewport } from './ui/viewport.js';
 import { trackChatView } from './ui/back.js';
+import { initSwitcher } from './ui/dlg-switch.js';
+import './ui/install.js'; // listens for the install prompt from the start
 import { allDrafts, setDraft, clearDrafts } from './drafts.js';
 
 const WIDE = '(min-width: 720px)';
@@ -286,6 +288,7 @@ async function boot() {
     initSidebar(app);
     initChat(app);
     trackChatView(store, actions);
+    initSwitcher(app);
 
     const last = settings.lastConversationId;
     if (last && matchMedia(WIDE).matches && store.getState().conversations.some((c) => c.id === last)) {

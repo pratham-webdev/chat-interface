@@ -2,6 +2,7 @@
 import { openDB, deleteDB } from '../js/db.js';
 import { createRepo, ME } from '../js/repo.js';
 import { createStore } from '../js/store.js';
+import { emojiCount } from '../js/util/emoji-only.js';
 
 const DB = 'practice-chat-test';
 const results = document.getElementById('results');
@@ -285,6 +286,13 @@ test('store notifies once per batch', async () => {
   await Promise.resolve();
   eq(calls, 1, 'one notification');
   eq(s.getState().n, 2);
+});
+
+/* ---------------- Emoji-only messages ---------------- */
+
+test('emojiCount finds messages of one to three emoji', async () => {
+  const cases = [['👍', 1], [' 🎉🎉 ', 2], ['👨‍👩‍👧 ❤️ 👋🏽', 3], ['🇮🇳', 1], ['1️⃣', 1], ['👍👍👍👍', 0], ['ok 👍', 0], ['123', 0], ['#', 0], ['©', 0], ['hi', 0]];
+  for (const [text, n] of cases) eq(emojiCount(text), n, text);
 });
 
 /* ---------------- Runner ---------------- */

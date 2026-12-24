@@ -181,6 +181,14 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - **Back on phones:** menus, dialogs, the emoji picker, an inline edit and the open chat each take one history entry (`js/ui/back.js`), so Back closes the topmost one.
 - **Phone chat list:** People and Settings are only in the bottom bar, New is a round button at the bottom right, and the last chat isn't highlighted.
 
+**2026-12-24, smaller improvements.**
+
+- **Your turn:** the chat list marks chats whose last message is from someone else. It isn't an unread count, and it replaces Workspace's bold for newer activity, which never showed because sending also marks a chat as opened.
+- **Install:** a web app manifest and icons. No service worker, so the app still needs a connection to load.
+- **Reading:** a jump button when scrolled up, large text for messages of one to three emoji, ticks on my messages in Chat style (decoration only), an original line pattern as wallpaper, and a short animation for new messages.
+- **Keyboard:** Ctrl/⌘+K jumps to a chat; ↑ in an empty message box edits the current sender's last message. The phone's Enter key is labelled to match the Enter-to-send setting.
+- **Workspace on phones:** list rows are 48px tall.
+
 ## Left to the builder
 
 - Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.
