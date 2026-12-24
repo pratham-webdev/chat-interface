@@ -8,6 +8,7 @@ import { pushLayer } from './back.js';
 import { openPopover, closePopover } from './popover.js';
 import { attachPress } from './press.js';
 import { toast, toastError } from './toast.js';
+import { deleteChat } from './dlg-group.js';
 import { toggleArchive } from './archive.js';
 import { ME } from '../repo.js';
 import { convDisplay, personOf, firstName, isYourTurn, MEDIA_ICON, MEDIA_LABEL } from './model.js';
@@ -74,6 +75,8 @@ export function initSidebar(app) {
       } },
       { label: conv.archivedAt ? 'Unarchive' : 'Archive', icon: conv.archivedAt ? 'unarchive' : 'archive', onSelect: () => toggleArchive(app, conv) },
       { label: 'Chat details', icon: 'info', onSelect: () => actions.openInfo({ convId: conv.id }) },
+      'sep',
+      { label: conv.type === 'group' ? 'Delete group' : 'Delete chat', icon: 'trash', danger: true, onSelect: () => deleteChat(app, conv, convDisplay(conv, store.getState().people).name).catch(toastError) },
     ].filter(Boolean), { title: convDisplay(conv, store.getState().people).name, at });
   }
   attachPress(root, { find: (e) => e.target.closest?.('.cv, .it[data-id]'), open: chatMenu, swipe: {

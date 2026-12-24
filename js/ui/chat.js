@@ -6,6 +6,7 @@ import { toastError } from './toast.js';
 import { openPopover } from './popover.js';
 import { openCalendar } from './calendar.js';
 import { openBackground } from './backgrounds.js';
+import { deleteChat } from './dlg-group.js';
 import { createFindBar } from './find-bar.js';
 import { getPlace, setPlace } from '../places.js';
 import { dayLabel } from '../util/time.js';
@@ -67,6 +68,8 @@ export function initChat(app) {
         { label: 'Jump to a date', icon: 'calendar', disabled: !store.getState().messages.length, onSelect: () => openCalendar(app, refs.shown?.createdAt) },
         { label: 'Background', icon: 'palette', onSelect: () => openBackground(app, conv.id) },
         { label: 'Chat details', icon: 'info', onSelect: details },
+        'sep',
+        { label: conv.type === 'group' ? 'Delete group' : 'Delete chat', icon: 'trash', danger: true, onSelect: () => deleteChat(app, conv, convDisplay(conv, store.getState().people).name).catch(toastError) },
       ], { title: 'Chat' }) }, icon('dots', 20)),
     ];
   }
