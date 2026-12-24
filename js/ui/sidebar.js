@@ -1,11 +1,14 @@
 // Conversation list, plus matching messages while you search.
 // Chat style: title, search, filter chips, dense rows.
 // Workspace style: title, search, "Pinned" (when there are any), "Groups" and "Direct messages" sections.
-import { h, mount, avatarEl } from './dom.js';
+import { h, mount, avatarEl, refocus } from './dom.js';
 import { icon } from './icons.js';
+import { art } from './art.js';
+import { pushLayer } from './back.js';
 import { openPopover, closePopover } from './popover.js';
 import { attachPress } from './press.js';
 import { toast, toastError } from './toast.js';
+import { toggleArchive } from './archive.js';
 import { openChatDetails } from './dlg-group.js';
 import { ME } from '../repo.js';
 import { convDisplay, personOf, firstName, isYourTurn, MEDIA_ICON, MEDIA_LABEL } from './model.js';
@@ -40,7 +43,8 @@ function matches(conv, people, q) {
 export function initSidebar(app) {
   const { store, actions } = app;
   const root = document.getElementById('sidebar');
-  const collapsed = new Set();
+  const collapsed = new Set(['archived']);
+  let releaseArchive = null; // while Chat style shows the archived chats
   let built = null;   // style the static parts were built for
   let list;           // the part that re-renders
   const status = h('div', { class: 'sr-only', role: 'status' });
@@ -53,20 +57,33 @@ export function initSidebar(app) {
     { label: 'New person', icon: 'plus', onSelect: () => openPersonForm(app) },
   ], { title: 'Start something' });
 
+  const togglePin = async (conv) => {
+    const pin = !conv.pinnedAt;
+    try { await actions.setPinned(conv.id, pin); toast(pin ? 'Pinned to the top.' : 'Unpinned.'); } catch (e) { toastError(e); }
+  };
+  const convOf = (row) => store.getState().conversations.find((c) => c.id === row.dataset.id);
+
   /** Press and hold, or right-click, a chat. */
   function chatMenu(row, at) {
-    const conv = store.getState().conversations.find((c) => c.id === row.dataset.id);
+    const conv = convOf(row);
     if (!conv) return;
     const pin = !conv.pinnedAt;
     closePopover();
     openPopover(row, [
-      { label: pin ? 'Pin to top' : 'Unpin', icon: pin ? 'pin' : 'unpin', onSelect: async () => {
-        try { await actions.setPinned(conv.id, pin); toast(pin ? 'Pinned to the top.' : 'Unpinned.'); } catch (e) { toastError(e); }
+      conv.archivedAt ? null : { label: pin ? 'Pin to top' : 'Unpin', icon: pin ? 'pin' : 'unpin', onSelect: async () => {
+        await togglePin(conv);
       } },
+      { label: conv.archivedAt ? 'Unarchive' : 'Archive', icon: conv.archivedAt ? 'unarchive' : 'archive', onSelect: () => toggleArchive(app, conv) },
       { label: 'Chat details', icon: 'dots', onSelect: () => openChatDetails(app, conv.id) },
-    ], { title: convDisplay(conv, store.getState().people).name, at });
+    ].filter(Boolean), { title: convDisplay(conv, store.getState().people).name, at });
   }
-  attachPress(root, { find: (e) => e.target.closest?.('.cv, .it[data-id]'), open: chatMenu });
+  attachPress(root, { find: (e) => e.target.closest?.('.cv, .it[data-id]'), open: chatMenu, swipe: {
+    at: 72, max: 104,
+    can: (row, dir) => dir === 'left' || !convOf(row)?.archivedAt, // archived chats have no pin
+    run: (row, dir) => { const conv = convOf(row); if (conv) (dir === 'left' ? toggleArchive(app, conv) : togglePin(conv)); },
+  } });
+  /** What a swipe will do, shown beside the row while it moves. */
+  const swipeLabels = (conv) => ({ left: conv.archivedAt ? 'Unarchive' : 'Archive', right: conv.pinnedAt ? 'Unpin' : 'Pin' });
 
   const search = () => h('label', { class: 'sb-search' },
     icon('search', 16),
@@ -107,26 +124,30 @@ export function initSidebar(app) {
   function empty(s) {
     if (s.conversations.length) {
       const where = s.filter === 'groups' ? ' in Groups' : s.filter === 'direct' ? ' in Direct' : '';
-      return h('div', { class: 'sb-empty' }, s.query.trim() ? `No chats or messages${where} match “${s.query.trim()}”.` : `No chats${where} yet.`);
+      const q = s.query.trim();
+      return h('div', { class: 'sb-empty' }, art(q ? 'search' : 'chats'), h('p', null, q ? `No chats or messages${where} match “${q}”.` : `No chats${where} here.`));
     }
     return h('div', { class: 'sb-empty' },
+      art('chats'),
       h('p', null, 'No chats yet. Start one with a pretend person, or make a group.'),
       h('div', { class: 'btn-row' },
         h('button', { class: 'btn btn-s', type: 'button', onclick: () => openNewChat(app) }, 'New chat'),
-        h('button', { class: 'btn btn-s', type: 'button', onclick: () => openNewGroup(app) }, 'New group')));
+        h('button', { class: 'btn btn-s', type: 'button', onclick: () => openNewGroup(app) }, 'New group')),
+      h('button', { class: 'link', type: 'button', onclick: () => actions.startSample().catch(toastError) }, 'Try a sample conversation'));
   }
 
   function chatRow(conv, s) {
     const d = convDisplay(conv, s.people);
     const turn = isYourTurn(conv, s.people);
     return h('button', {
-      class: `cv${conv.id === s.activeId ? ' on' : ''}${turn ? ' turn' : ''}`, type: 'button', dataset: { id: conv.id, fk: `cv-${conv.id}` },
+      class: `cv${conv.id === s.activeId ? ' on' : ''}${turn ? ' turn' : ''}`, type: 'button', dataset: { id: conv.id, fk: `cv-${conv.id}`, ...swipeLabels(conv) },
       'aria-current': conv.id === s.activeId ? 'true' : null, onclick: () => actions.openConversation(conv.id),
     },
     avatarEl(d, 'l'),
     h('span', { class: 'cv-m' },
       h('span', { class: 'cv-t' },
         h('span', { class: 'cv-n' }, d.name, d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null),
+        searching && conv.archivedAt ? h('span', { class: 'tag' }, 'Archived') : null,
         h('span', { class: 'cv-tm' }, shortTime(conv.lastMessage?.createdAt ?? conv.updatedAt)),
         conv.pinnedAt ? h('span', { class: 'cv-pin', title: 'Pinned' }, icon('pin', 14), h('span', { class: 'sr-only' }, 'Pinned')) : null),
       h('span', { class: 'cv-b' }, h('span', { class: 'cv-p' }, preview(conv, s.people, conv.id === s.activeId && s.view === 'chat' ? '' : s.drafts.get(conv.id))), turn ? turnDot() : null)));
@@ -137,11 +158,12 @@ export function initSidebar(app) {
     const active = conv.id === s.activeId;
     const turn = isYourTurn(conv, s.people);
     return h('button', {
-      class: `it${active ? ' on' : ''}${turn ? ' turn' : ''}`, type: 'button', dataset: { id: conv.id, fk: `cv-${conv.id}` },
+      class: `it${active ? ' on' : ''}${turn ? ' turn' : ''}`, type: 'button', dataset: { id: conv.id, fk: `cv-${conv.id}`, ...swipeLabels(conv) },
       'aria-current': active ? 'true' : null, onclick: () => actions.openConversation(conv.id),
     },
     h('span', { class: 'it-gl' }, d.group ? icon('hash', 16) : avatarEl(d, 'xs')),
     h('span', { class: 'it-n' }, d.name), d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null,
+    searching && conv.archivedAt ? h('span', { class: 'tag' }, 'Archived') : null,
     s.drafts.has(conv.id) && !(active && s.view === 'chat') ? h('span', { class: 'it-draft', title: 'Unsent draft' }, icon('pen', 13), h('span', { class: 'sr-only' }, ' (unsent draft)')) : null,
     turn ? turnDot() : null);
   }
@@ -197,7 +219,7 @@ export function initSidebar(app) {
     const style = s.settings.chatStyle;
     if (built !== style) { build(style); force = true; }
     if (!force && prev.conversations === s.conversations && prev.people === s.people && prev.activeId === s.activeId
-      && prev.filter === s.filter && prev.query === s.query && prev.found === s.found && prev.drafts === s.drafts && prev.view === s.view) return;
+      && prev.filter === s.filter && prev.archived === s.archived && prev.query === s.query && prev.found === s.found && prev.drafts === s.drafts && prev.view === s.view) return;
     prev = s;
 
     const q = s.query.trim().toLocaleLowerCase();
@@ -206,8 +228,11 @@ export function initSidebar(app) {
     const settled = !q || s.found?.query === s.query.trim(); // don't say "nothing found" while still looking
 
     if (style === 'workspace') {
-      const groups = convs.filter((c) => c.type === 'group' && !c.pinnedAt);
-      const directs = convs.filter((c) => c.type === 'direct' && !c.pinnedAt);
+      // While searching, archived chats sit with the others.
+      const main = (c) => !c.pinnedAt && (searching || !c.archivedAt);
+      const groups = convs.filter((c) => c.type === 'group' && main(c));
+      const directs = convs.filter((c) => c.type === 'direct' && main(c));
+      const archived = searching ? [] : convs.filter((c) => c.archivedAt);
       const pinned = convs.filter((c) => c.pinnedAt);
       const found = foundMessages(s, () => true);
       announce(s, convs.length, found.length);
@@ -216,22 +241,53 @@ export function initSidebar(app) {
         pinned.length ? section('pinned', 'Pinned', pinned.map((c) => wsItem(c, s))) : null,
         section('groups', 'Groups', groups.map((c) => wsItem(c, s)), 'New group', () => openNewGroup(app)),
         section('direct', 'Direct messages', directs.map((c) => wsItem(c, s)), 'New chat', () => openNewChat(app)),
+        archived.length ? section('archived', `Archived (${archived.length})`, archived.map((c) => wsItem(c, s))) : null,
         foundSection(s, found),
-        q && settled && !convs.length && !found.length ? h('div', { class: 'sb-empty' }, `No chats or messages match “${s.query.trim()}”.`) : null);
+        q && settled && !convs.length && !found.length ? h('div', { class: 'sb-empty' }, art('search'), h('p', null, `No chats or messages match “${s.query.trim()}”.`)) : null);
       return;
     }
 
+    const inArchive = s.archived && !searching;
+    root.classList.toggle('in-archive', inArchive);
+    if (inArchive) {
+      const items = s.conversations.filter((c) => c.archivedAt);
+      mount(list,
+        h('div', { class: 'sb-head ar-head' },
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Back to chats', title: 'Back to chats (Esc)', dataset: { fk: 'ar-back' }, onclick: leaveArchive }, icon('back', 20)),
+          h('h1', { class: 'sb-title' }, 'Archived')),
+        items.map((c) => chatRow(c, s)),
+        items.length ? null : h('div', { class: 'sb-empty' }, art('archive'), h('p', null, 'No archived chats. Archive one from its menu, or swipe it left on a phone.')));
+      return;
+    }
     for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.f === s.filter));
     const inFilter = (c) => s.filter === 'all' || (s.filter === 'groups' ? c.type === 'group' : c.type === 'direct');
-    const shown = convs.filter(inFilter);
+    const shown = convs.filter((c) => inFilter(c) && (searching || !c.archivedAt));
+    const archived = searching || s.filter !== 'all' ? 0 : s.conversations.filter((c) => c.archivedAt).length;
     const found = foundMessages(s, inFilter);
     announce(s, shown.length, found.length);
     mount(list,
       shown.length && searching ? h('h2', { class: 'mr-h' }, 'Chats') : null,
+      archived ? h('button', { class: 'ar-row', type: 'button', dataset: { fk: 'ar-open' }, onclick: enterArchive }, icon('archive', 19), h('span', null, 'Archived'), h('span', { class: 'ar-n' }, String(archived))) : null,
       shown.map((c) => chatRow(c, s)),
       foundSection(s, found),
       !shown.length && !found.length && settled ? empty(s) : null);
   }
+
+  function enterArchive() {
+    actions.showArchived(true);
+    setTimeout(() => refocus('ar-back', root), 0);
+  }
+  function leaveArchive() {
+    actions.showArchived(false);
+    setTimeout(() => refocus('ar-open', root), 0);
+  }
+  root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && root.classList.contains('in-archive')) { e.preventDefault(); leaveArchive(); } });
+  // Back leaves the archive, but a chat opened from it closes first.
+  store.subscribe((s) => {
+    const on = s.archived && s.settings.chatStyle === 'chat';
+    if (on && !releaseArchive) releaseArchive = pushLayer(() => { releaseArchive = null; leaveArchive(); });
+    else if (!on && releaseArchive) { releaseArchive(); releaseArchive = null; }
+  });
 
   render(store.getState(), true);
   store.subscribe((s) => render(s));

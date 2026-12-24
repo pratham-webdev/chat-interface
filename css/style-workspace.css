@@ -196,3 +196,4 @@
 [data-style="workspace"] .rec { padding: 0 8px 8px; }
 [data-style="workspace"] .rec .send { width: 44px; height: 36px; }
 [data-style="workspace"] .vo { margin: 4px 0; padding: 6px 10px 6px 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+[data-style="workspace"] .sb-empty .link { color: #7fd8c4; }

@@ -11,7 +11,7 @@ const MAX = 8;
 export function openSwitcher(app) {
   const { store, actions } = app;
   const s = store.getState();
-  const chats = s.conversations.map((c) => ({ ...convDisplay(c, s.people), run: () => actions.openConversation(c.id), current: c.id === s.activeId }));
+  const chats = s.conversations.map((c) => ({ ...convDisplay(c, s.people), note: c.archivedAt ? 'Archived' : '', archived: !!c.archivedAt, run: () => actions.openConversation(c.id), current: c.id === s.activeId }));
   const known = new Set(s.conversations.filter((c) => c.type === 'direct').map((c) => c.memberIds.find((id) => id !== ME)));
   const others = [...s.people.values()].filter((p) => p.id !== ME && !p.deletedAt && !known.has(p.id))
     .map((p) => ({ name: p.name, color: p.color, note: 'New chat', run: () => actions.startDirect(p.id) }));
@@ -41,7 +41,7 @@ export function openSwitcher(app) {
     const rank = (x) => { const n = x.name.toLocaleLowerCase(); return n.startsWith(q) ? 0 : n.split(/\s+/).some((w) => w.startsWith(q)) ? 1 : n.includes(q) ? 2 : 3; };
     found = q
       ? [...chats, ...others].map((x) => [rank(x), x]).filter(([r]) => r < 3).sort((a, b) => a[0] - b[0]).map(([, x]) => x)
-      : chats.filter((c) => !c.current); // most recent first
+      : chats.filter((c) => !c.current && !c.archived); // most recent first
     found = found.slice(0, MAX);
     active = 0;
     mount(list, found.length

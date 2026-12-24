@@ -122,6 +122,8 @@ function createActions(repo, store) {
       const { messages, conversation } = await repo.sendMessages(activeId, senderId, items, { replyTo, threadId });
       set((s) => {
         if (s.activeId === conversation.id) s.messages = [...s.messages, ...messages];
+        // Writing in an archived chat brought it back, so leave the archive too.
+        if (s.conversations.find((c) => c.id === conversation.id)?.archivedAt) s.archived = false;
         s.conversations = replaceConv(s.conversations, conversation);
         // Back to you after every message, unless you chose to stay as this person.
         if (!s.senderLocked && s.activeId === conversation.id) s.senderId = ME;
@@ -149,6 +151,24 @@ function createActions(repo, store) {
       const { senderId, settings } = get();
       const { message } = await repo.toggleReaction(id, senderId, emoji, { single: settings.chatStyle === 'chat' });
       set((s) => { s.messages = s.messages.map((m) => (m.id === id ? message : m)); });
+    },
+    /** pinnedAt: also puts back the pin that archiving removed. */
+    async setArchived(id, archived, opts) {
+      const conv = await repo.setArchived(id, archived, opts);
+      set((s) => { s.conversations = replaceConv(s.conversations, conv); });
+      if (!archived) return;
+      if (get().activeId === id) await actions.openConversation(null);
+      if (loadSettings().lastConversationId === id) actions.setSettings({ lastConversationId: null });
+    },
+    /** Show the archived chats in place of the chat list (Chat style). */
+    showArchived(on) { set((s) => { s.archived = on; }); },
+    async startSample() {
+      const { person, conversation } = await repo.createSample();
+      set((s) => {
+        s.people = new Map(s.people).set(person.id, person);
+        s.conversations = replaceConv(s.conversations, conversation);
+      });
+      await actions.openConversation(conversation.id);
     },
     async setPinned(id, pinned) {
       const conv = await repo.setPinned(id, pinned);
@@ -278,7 +298,7 @@ function createActions(repo, store) {
       set((s) => {
         s.people = new Map(people.map((p) => [p.id, p]));
         s.conversations = conversations;
-        s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; s.threadId = null;
+        s.archived = false; s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; s.threadId = null;
       });
       actions.setSettings({ lastConversationId: null });
       return counts;
@@ -358,7 +378,7 @@ async function boot() {
 
     const store = createStore({
       people: new Map(), conversations: [], activeId: null, messages: [], senderId: ME, senderLocked: false, drafts: allDrafts(),
-      filter: 'all', query: '', found: null, jump: null, replyTo: null, threadId: null, view: 'list', settings,
+      filter: 'all', archived: false, query: '', found: null, jump: null, replyTo: null, threadId: null, view: 'list', settings,
     });
     const actions = createActions(repo, store);
     const app = { repo, store, actions };

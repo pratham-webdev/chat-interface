@@ -64,7 +64,7 @@ The search box finds chats by name or member, and messages by what they say. Pic
 - **Emoji and photos (Chat style on a phone):** a quick row above the keyboard has your five latest emoji, all emoji, photos and the camera. Prefer less on screen? Choose *Shortcuts* in Settings: photos and camera sit in the empty box until you type, then everything is behind a plus. On a computer both buttons are in the box.
 - **Photos:** use the photo button, paste, or drop them on the chat. Tap a photo to see it full screen or save it. They're made smaller to save space, and details such as where they were taken are removed. They stay on your device and are part of your backups, which makes those files bigger.
 - **Voice messages:** press the microphone, talk, then Send. Discard with the bin or Esc. Leaving the chat discards the recording. Switch who you're writing as first (or while recording) to speak as someone else. Recordings stay on your device and are part of your backups.
-- **Pins:** press and hold (or right-click) a chat to pin it to the top.
+- **Pins and archive:** press and hold (or right-click) a chat to pin it to the top or archive it. On a phone, swipe it right to pin or left to archive. Writing in an archived chat brings it back.
 - **On a phone:** press and hold a message for its menu. Back closes whatever is open, then the chat.
 
 - **Whose turn:** a dot in the chat list marks chats where the other person wrote last. The ticks on your messages are only for looks; they turn coloured once someone has written back.
@@ -105,6 +105,9 @@ Manual, before a release:
 - [ ] Voice messages: allow and block the microphone; send, discard, leave the chat while recording; play, drag, change speed. On a phone, the microphone light goes off afterwards.
 - [ ] A backup made in Chrome imports in Safari, and its voice messages play (or say they can't).
 - [ ] Export with photos and voice messages, delete all data, import: they are back. A backup made before photos existed still imports.
+- [ ] Archive the open chat from its menu and by swiping; Undo puts it back, pin included. Open it from Archived and send something: it returns to the list. Back goes from the chat to Archived, then to the list.
+- [ ] On a real phone: scrolling the list never swipes a chat, and the system Back gesture still works.
+- [ ] First screen: the sample conversation opens, and can be deleted.
 - [ ] A 300-character unbroken word wraps.
 - [ ] A person named `<img src=x onerror=alert(1)>` and a message `<b>hi</b>` show as literal text.
 - [ ] A second tab shows "Open in another tab", and "Use here" moves the app to it.

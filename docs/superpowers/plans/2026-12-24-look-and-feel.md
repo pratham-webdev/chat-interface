@@ -2,7 +2,7 @@
 
 **Goal:** Make Practice Chat calmer, more personal and easier to move around in, in both styles.
 
-**Status:** Proposed. Nothing here is built yet. Based on `main` at `6ac8171`.
+**Status:** Accepted 2026-12-24, with every choice at the end as picked. Built in the order below; the spec records what shipped. Based on `main` at `6ac8171`.
 
 **Spec:** `docs/superpowers/specs/2026-12-17-practice-chat-design.md`. Each pull request adds its own dated entry under *Changes since v1*, and updates the README and its manual checklist.
 
@@ -66,7 +66,7 @@
 
 ### Notices
 
-- `js/ui/toast.js`: show one at a time. A new one replaces a plain notice; errors and Undo offers keep their place and the next one waits its turn.
+- `js/ui/toast.js`: show one at a time. A new one shows at once. An error or Undo offer it covers comes back afterwards with its full time; a plain notice doesn't. (Queueing was tried on paper and dropped: an error could then appear seconds late.)
 - The Undo offer must keep its full 6 seconds and its "2 messages deleted" merging (`js/ui/undo.js`).
 
 **Tests:** archive and unarchive; pin removed and restored by Undo; sending unarchives; backup keeps `archivedAt`; bad values dropped; the sample is created completely or not at all.

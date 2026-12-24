@@ -40,6 +40,16 @@ function lift() {
   host.style.setProperty('--lift', `${below}px`);
 }
 
+// One notice at a time. A new one takes the place of whatever is showing. An error or an offer such as Undo
+// that gets covered comes back afterwards, with its full time; a plain notice doesn't.
+const stack = [];
+
+function reveal() {
+  const top = stack[stack.length - 1];
+  host.replaceChildren(...(top ? [top.el] : []));
+  top?.wait();
+}
+
 /**
  * opts: { action?: { label, run }, ms?, onClose? }
  * Returns { update(message), run(), close() }. Hovering or focusing a toast with an action keeps it open.
@@ -54,28 +64,46 @@ export function toast(message, kind = '', { action, ms = kind === 'err' ? 5000 :
   const btn = action ? h('button', { class: 'toast-act', type: 'button', onclick: () => api.run() }, action.label) : null;
   const el = h('div', { class: `toast ${kind}${action ? ' has-act' : ''}` }, label, btn);
   let timer = 0;
-  let open = true;
-  const wait = () => { clearTimeout(timer); timer = setTimeout(() => api.close(), ms); };
+  const mine = {
+    el, keep: !!action || kind === 'err',
+    wait() { clearTimeout(timer); if (!action || !el.matches(':hover, :focus-within')) timer = setTimeout(() => api.close(), ms); },
+    pause: () => clearTimeout(timer),
+  };
   const api = {
-    update(text) { label.textContent = text; lift(); if (!el.matches(':hover, :focus-within')) wait(); },
-    run() { if (!open) return; api.close(); action.run(); },
+    /** New wording, shown again if something else had covered it. */
+    update(text) {
+      const i = stack.indexOf(mine);
+      if (i < 0) return;
+      label.textContent = text;
+      lift();
+      if (i < stack.length - 1) { stack[stack.length - 1].pause(); stack.push(...stack.splice(i, 1)); dropPlain(); reveal(); } else mine.wait();
+    },
+    run() { if (!stack.includes(mine)) return; api.close(); action.run(); },
     close() {
-      if (!open) return;
-      open = false;
+      const i = stack.indexOf(mine);
+      if (i < 0) return;
       clearTimeout(timer);
-      el.remove();
+      stack.splice(i, 1);
+      if (i === stack.length) reveal();
       onClose?.();
     },
   };
+  mine.close = api.close;
   if (action) {
     el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') clearTimeout(timer); });
-    el.addEventListener('pointerleave', () => { if (open) wait(); });
+    el.addEventListener('pointerleave', () => { if (el.isConnected) mine.wait(); });
     el.addEventListener('focusin', () => clearTimeout(timer));
-    el.addEventListener('focusout', () => { if (open) wait(); });
+    el.addEventListener('focusout', () => { if (el.isConnected) mine.wait(); });
   }
-  host.append(el);
-  wait();
+  stack[stack.length - 1]?.pause();
+  stack.push(mine);
+  dropPlain();
+  reveal();
   return api;
+}
+/** Covered plain notices have had their moment. */
+function dropPlain() {
+  for (const t of stack.slice(0, -1)) if (!t.keep) t.close();
 }
 
 export function toastError(e) {

@@ -231,6 +231,13 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - **Playing:** play and pause, drag to a position, and 1×, 1.5× or 2×. One plays at a time, and it stops when you leave its chat. A voice message has no text, so it can't be edited; it can be saved as a file.
 - **Backups:** included, as version 2. A browser that can't play a recording's format says so when you press play.
 
+**2026-12-24, chat list.** Plan: `docs/superpowers/plans/2026-12-24-look-and-feel.md`.
+
+- **Archive:** a conversation may have `archivedAt`. Archived chats leave the main list for an **Archived** row on top (Chat style) or a closed section at the bottom (Workspace style). Archiving drops the pin and closes the chat if it's open; Undo restores both the place and the pin. Sending a message brings the chat back; opening, editing and reacting don't. Search and Ctrl/⌘+K find archived chats and label them. A chat is never both pinned and archived.
+- **Swiping the list** (touch): left archives, right pins. The same actions are in the chat's menu.
+- **First screen:** offers a sample conversation (`js/util/sample.js`), created only when asked for and deletable like any chat. Empty screens have small drawings (`js/ui/art.js`).
+- **Notices:** one at a time. An error or Undo offer that gets covered returns with its full time.
+
 ## Left to the builder
 
 - Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.

@@ -4,6 +4,8 @@ import { createRepo, ME } from '../js/repo.js';
 import { preparePhoto } from '../js/util/photo.js';
 import { shape } from '../js/util/record.js';
 import { duration } from '../js/util/time.js';
+import { SAMPLE } from '../js/util/sample.js';
+import { toast } from '../js/ui/toast.js';
 import { createStore } from '../js/store.js';
 import { emojiCount } from '../js/util/emoji-only.js';
 import { snippet } from '../js/util/find.js';
@@ -569,6 +571,72 @@ test('the shape of a recording', () => {
   eq(shape(new Float32Array([0, .1, -.4, .2, .8, 0]), 3).join(), '13,50,100');
   eq(shape(new Float32Array(6), 3).join(), '0,0,0', 'silence is flat');
   eq([999, 59_600, 75_000].map(duration).join(), '0:01,1:00,1:15');
+});
+
+test('archiving removes the pin, and undoing it puts the pin back', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  const { pinnedAt } = await r.setPinned(c.id, true);
+  const gone = await r.setArchived(c.id, true);
+  assert(gone.archivedAt && !('pinnedAt' in gone), 'archived, not pinned');
+  const back = await r.setArchived(c.id, false, { pinnedAt });
+  assert(!('archivedAt' in back), 'back');
+  eq(back.pinnedAt, pinnedAt);
+});
+
+test('writing in an archived chat brings it back; reading and reacting don’t', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  const { message: m } = await r.sendMessage(c.id, ME, 'one');
+  await r.setArchived(c.id, true);
+  await r.markOpened(c.id);
+  await r.toggleReaction(m.id, ME, '👍');
+  await r.editMessage(m.id, 'two');
+  const backup = JSON.parse(JSON.stringify(await r.exportAll()));
+  assert((await r.listConversations())[0].archivedAt, 'still archived');
+  assert(!(await r.sendMessage(c.id, ME, 'hi')).conversation.archivedAt, 'back');
+  await r.importAll(backup);
+  assert((await r.listConversations())[0].archivedAt, 'kept in backups');
+  backup.conversations[0].pinnedAt = 5;
+  await r.importAll(backup);
+  assert(!(await r.listConversations())[0].pinnedAt, 'never both');
+  backup.conversations[0].archivedAt = 'soon';
+  await rejects(r.importAll(backup), 'INVALID_IMPORT');
+});
+
+test('the sample conversation is complete and survives a backup', async () => {
+  const r = await fresh();
+  const { conversation: c, person } = await r.createSample();
+  const list = await r.listMessages(c.id);
+  eq(list.length, SAMPLE.messages.length);
+  eq(list.map((m) => m.text).join(), SAMPLE.messages.map((m) => m.text).join(), 'in order');
+  assert(list.some((m) => list.some((o) => o.id === m.replyTo)) && list.some((m) => m.reactions), 'shows replies and reactions');
+  eq((await r.listConversations())[0].lastMessage.id, list[list.length - 1].id);
+  await r.importAll(JSON.parse(JSON.stringify(await r.exportAll())));
+  eq((await r.listPeople()).find((p) => p.id === person.id).name, SAMPLE.person.name);
+  eq((await r.listMessages(c.id)).length, list.length);
+});
+
+test('one notice at a time; Undo comes back after another notice', () => {
+  const shown = () => [...document.querySelectorAll('.toast span')].map((x) => x.textContent).join();
+  let undone = 0;
+  const offer = toast('Deleted', '', { action: { label: 'Undo', run: () => undone++ } });
+  const plain = toast('Copied.');
+  eq(shown(), 'Copied.');
+  plain.close();
+  eq(shown(), 'Deleted', 'the offer returns');
+  toast('Copied.');
+  offer.update('2 deleted');
+  eq(shown(), '2 deleted', 'changed wording comes to the front');
+  toast('first');
+  const last = toast('second');
+  last.close();
+  eq(shown(), '2 deleted', 'plain notices don’t');
+  offer.run();
+  eq(shown(), '');
+  eq(undone, 1);
 });
 
 test('direct chat with a deleted person is read-only', async () => {

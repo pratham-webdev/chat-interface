@@ -187,3 +187,10 @@
 [data-style="chat"] .rec .emo-btn { width: 40px; height: 44px; }
 [data-style="chat"] .box.grp .rec { margin-left: 0; }
 [data-style="chat"] .vo { padding: 3px 0 0 1px; }
+
+/* Archived chats */
+[data-style="chat"] .ar-row { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 16px; text-align: left; color: var(--ink-2); font-weight: 600; font-size: .9375rem; border-bottom: 1px solid var(--line); }
+[data-style="chat"] .ar-row > svg { width: 48px; color: var(--accent); }
+[data-style="chat"] .ar-row:hover { background: var(--panel-2); }
+[data-style="chat"] .ar-n { margin-left: auto; font-size: .8125rem; font-weight: 500; }
+[data-style="chat"] .ar-head { justify-content: flex-start; gap: 8px; background: var(--panel); }
