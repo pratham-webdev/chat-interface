@@ -36,6 +36,8 @@ const PATHS = {
   archive: `<path ${S} d="M4 8.5h16V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM3 4h18v4.5H3zM10 12.5h4"/>`,
   unarchive: `<path ${S} d="M4 8.5h16V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM3 4h18v4.5H3zM12 17v-5m-2.5 2.2L12 11.700l2.5 2.5"/>`,
   palette: `<g ${S}><path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.8 2-1.8 0-1.4-1-1.7-1-2.9 0-.9.7-1.5 1.7-1.5H17a4 4 0 0 0 4-4C21 6.3 17 3 12 3z"/><path d="M7.5 11.5h.01M10 7.5h.01M15 7.5h.01" stroke-width="2.8"/></g>`,
+  calendar: `<path ${S} d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/>`,
+  info: `<g ${S}><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.01"/></g>`,
   unpin: `<path ${S} d="M9 3h6l-1 7 4 3v2H6v-2l4-3zM12 15v6M4 4l16 16"/>`,
   smileplus: `<g ${S}><path d="M20.5 11a9 9 0 1 1-7.5-7.9"/><path d="M8 14.5a4.5 4.5 0 0 0 7 0M8.7 9.5h.01M14.3 9.5h.01M19 2v6M16 5h6"/></g>`,
   ticks: `<path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="m2 13 4 4 8.5-9.5M11.5 16l1 1L21 7.5"/>`,

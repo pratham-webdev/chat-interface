@@ -7,6 +7,7 @@ import { pushLayer } from './back.js';
 import { attachPress } from './press.js';
 import { openDialog } from './dialogs.js';
 import { createEmojiPicker } from './emoji.js';
+import { openCalendar } from './calendar.js';
 import { ME } from '../repo.js';
 import { activeMembers, isReadOnly, personOf } from './model.js';
 import { focusMessage, setTabStop } from './messages.js';
@@ -218,6 +219,7 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
 
   list.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
+    if (btn?.dataset.act === 'day') { openCalendar(app, Number(btn.dataset.at)); return; }
     if (btn?.dataset.root) { actions.openThread(btn.dataset.root); return; }
     const node = e.target.closest('.msg');
     if (!btn || !node || !list.contains(node) || node.classList.contains('editing')) return;

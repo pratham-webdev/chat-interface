@@ -43,7 +43,7 @@
 [data-style="chat"] .msgs-inner { padding: 12px clamp(14px, 4%, 64px) 10px; gap: 2px; }
 
 [data-style="chat"] .day { align-self: center; margin: 12px 0; }
-[data-style="chat"] .day span { display: block; background: var(--panel); color: var(--ink-2); font-size: .7812rem; padding: 5px 12px; border-radius: 8px; box-shadow: 0 1px .5px rgb(0 0 0 / .12); }
+[data-style="chat"] .day > * { display: block; background: var(--panel); color: var(--ink-2); font-size: .7812rem; padding: 5px 12px; border-radius: 8px; box-shadow: 0 1px .5px rgb(0 0 0 / .12); }
 
 /* Bubbles */
 [data-style="chat"] .bm { display: flex; max-width: min(86%, 840px); align-self: flex-start; border-radius: 9px; }

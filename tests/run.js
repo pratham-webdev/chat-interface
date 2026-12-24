@@ -4,6 +4,9 @@ import { createRepo, ME } from '../js/repo.js';
 import { preparePhoto } from '../js/util/photo.js';
 import { shape } from '../js/util/record.js';
 import { duration } from '../js/util/time.js';
+import { dayKey, keyOf, firstByDay, monthWeeks, firstWeekday } from '../js/util/days.js';
+import { findMatches } from '../js/ui/find-bar.js';
+import { getPlace, setPlace } from '../js/places.js';
 import { BACKGROUNDS } from '../js/util/backgrounds.js';
 import { PALETTE } from '../js/util/avatar.js';
 import { sanitize } from '../js/settings.js';
@@ -709,6 +712,46 @@ test('text is readable on every background, in both styles, light, dark and pure
   }
   frame.remove();
   assert(!low.length, `${low.length} too faint:\n${low.join('\n')}`);
+});
+
+test('days: grouping by local day holds all year, clock changes included', () => {
+  for (let i = 0; i < 366; i++) {
+    const at = (...t) => new Date(2028, 0, 1 + i, ...t).getTime();
+    const k = keyOf(new Date(at(12)).getFullYear(), new Date(at(12)).getMonth(), new Date(at(12)).getDate());
+    eq(dayKey(at(23, 59, 59)), k);
+    eq(dayKey(at(3)), k);
+  }
+  const m = (id, ...t) => ({ id, createdAt: new Date(...t).getTime() });
+  const days = firstByDay([m('a', 2026, 2, 28, 23, 59), m('b', 2026, 2, 29, 0, 1), m('c', 2026, 2, 29, 9), m('d', 2026, 3, 2, 9)]);
+  eq([...days].join('|'), '2026-03-28,a|2026-03-29,b|2026-04-02,d');
+});
+
+test('days: months lay out from either first weekday', () => {
+  const shape = (y, mo, f) => monthWeeks(y, mo, f).map((w) => w.map((d) => d ?? '.').join(' ')).join('/');
+  eq(shape(2026, 1, 1), '. . . . . . 1/2 3 4 5 6 7 8/9 10 11 12 13 14 15/16 17 18 19 20 21 22/23 24 25 26 27 28 .');
+  eq(shape(2026, 1, 7), '1 2 3 4 5 6 7/8 9 10 11 12 13 14/15 16 17 18 19 20 21/22 23 24 25 26 27 28');
+  eq(monthWeeks(2028, 1, 1).flat().filter(Boolean).length, 29, 'leap year');
+  eq(firstWeekday('not a locale!'), 1);
+});
+
+test('search in a chat: matches in order, through formatting, captions included', () => {
+  const list = [{ id: '1', text: 'the *night* train' }, { id: '2', text: 'nope' }, { id: '3', text: 'Night  Train!', media: { kind: 'photo' } }, { id: '4', text: '', media: { kind: 'voice' } }];
+  eq(findMatches(list, 'night train').join(), '1,3');
+  eq(findMatches(list, '  ').length, 0);
+});
+
+test('places: kept per chat, and forgotten at the bottom', () => {
+  const KEY = 'practice-chat:places';
+  const before = localStorage.getItem(KEY); // the app shares this storage
+  try {
+    setPlace('t1', { id: 'm', dy: -12.4 });
+    eq(JSON.stringify(getPlace('t1')), '{"id":"m","dy":-12}');
+    eq(JSON.parse(localStorage.getItem(KEY)).t1.id, 'm');
+    setPlace('t1', null);
+    eq(getPlace('t1'), null);
+  } finally {
+    if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
+  }
 });
 
 test('direct chat with a deleted person is read-only', async () => {

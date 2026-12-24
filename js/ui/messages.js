@@ -156,7 +156,8 @@ export function renderMessages(container, { messages, all = messages, people, co
     const prev = thread && messages[i - 1]?.id === thread ? null : messages[i - 1]; // the first reply always shows its name
     const next = messages[i + 1];
     if (m.gone) { nodes.push(goneRow(m.id, ctx)); return; }
-    if ((!prev && !(thread && i)) || (prev && !sameDay(prev.createdAt, m.createdAt))) nodes.push(h('div', { class: 'day', role: 'separator' }, h('span', null, dayLabel(m.createdAt))));
+    if ((!prev && !(thread && i)) || (prev && !sameDay(prev.createdAt, m.createdAt))) nodes.push(h('div', { class: 'day' }, thread ? h('span', null, dayLabel(m.createdAt))
+        : h('button', { type: 'button', tabindex: '-1', title: 'Jump to a date', dataset: { act: 'day', at: m.createdAt } }, dayLabel(m.createdAt))));
     const p = personOf(people, m.senderId);
     const first = !sameRun(prev, m);
     const last = !sameRun(m, next);
@@ -190,21 +191,44 @@ export function focusMessage(container, node) {
   node.focus({ preventScroll: false });
 }
 
-/** Bring a message into view, focus it and flash it. */
-export function flash(container, node) {
-  node.scrollIntoView({ block: 'center' });
+/** Bring a message into view, focus it and flash it. top and quiet: see showMessage. */
+export function flash(container, node, { top = false, quiet = false } = {}) {
+  if (quiet) { setTabStop(container, node); node.scrollIntoView({ block: 'center' }); return; }
   focusMessage(container, node);
+  if (top) (node.previousElementSibling?.matches('.day') ? node.previousElementSibling : node).scrollIntoView({ block: 'start' });
+  else node.scrollIntoView({ block: 'center' });
   node.classList.add('flash');
   setTimeout(() => node.classList.remove('flash'), 1800);
 }
 
 /** Highlight a query's matches inside a message without touching its DOM. Pass null to clear. */
 export function highlightText(node, query) {
-  if (typeof Highlight !== 'function' || !CSS.highlights) return; // older browsers still get the flash
+  if (!canHighlight) return; // older browsers still get the flash
   CSS.highlights.delete('found');
-  const re = node && matcher(query, 'giu');
+  const ranges = node ? rangesIn(node, matcher(query, 'giu')) : [];
+  if (!ranges.length) return;
+  const found = new Highlight(...ranges);
+  found.priority = 1; // over the paler marks of a search in the chat
+  CSS.highlights.set('found', found);
+}
+
+/** Mark a query in all of these messages, wherever they are showing. */
+export function highlightAll(ids, query) {
+  if (!canHighlight) return;
+  CSS.highlights.delete('found-all');
+  const re = matcher(query, 'giu');
+  if (!re || !ids.length) return;
+  const wanted = new Set(ids);
+  const ranges = [...document.querySelectorAll('.msgs .msg')].filter((n) => wanted.has(n.dataset.id)).flatMap((n) => rangesIn(n, re));
+  const all = new Highlight();
+  for (const r of ranges) all.add(r);
+  CSS.highlights.set('found-all', all);
+}
+const canHighlight = typeof Highlight === 'function' && !!CSS.highlights;
+
+function rangesIn(node, re) {
   const tx = re && node.querySelector('.tx');
-  if (!tx) return;
+  if (!tx) return [];
   const walker = document.createTreeWalker(tx, NodeFilter.SHOW_TEXT);
   const parts = [];
   let text = '';
@@ -217,11 +241,10 @@ export function highlightText(node, query) {
     const p = parts.findLast((x) => (end ? x.at < i : x.at <= i));
     return [p.t, i - p.at];
   };
-  const ranges = [...text.matchAll(re)].map((m) => {
+  return [...text.matchAll(re)].map((m) => {
     const r = new Range();
     r.setStart(...locate(m.index, false));
     r.setEnd(...locate(m.index + m[0].length, true));
     return r;
   });
-  if (ranges.length) CSS.highlights.set('found', new Highlight(...ranges));
 }

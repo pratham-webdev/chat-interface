@@ -19,6 +19,7 @@ import { trackChatView } from './ui/back.js';
 import { initSwitcher } from './ui/dlg-switch.js';
 import './ui/install.js'; // listens for the install prompt from the start
 import { allDrafts, setDraft, dropDrafts, clearDrafts } from './drafts.js';
+import { setPlace, clearPlaces } from './places.js';
 
 const WIDE = '(min-width: 720px)';
 
@@ -135,13 +136,17 @@ function createActions(repo, store) {
     setReply(id) {
       set((s) => { s.replyTo = id; });
     },
-    /** Scroll to a message in the open chat. */
-    showMessage(id) {
+    /**
+     * Scroll to a message in the open chat. top: put its day at the top rather than the message in the middle.
+     * query: highlight it in the message. quiet: leave the focus alone, and close a thread the message isn't in.
+     */
+    showMessage(id, { query = '', top = false, quiet = false } = {}) {
       set((s) => {
-        s.jump = { id, query: '' };
-        s.threadId = threadOf(s.messages, id) ?? s.threadId;
+        s.jump = { id, query, top, quiet };
+        s.threadId = threadOf(s.messages, id) ?? (quiet ? null : s.threadId);
       });
     },
+    clearJump() { if (get().jump) set((s) => { s.jump = null; }); },
     /** Open the thread a message starts or belongs to (Workspace style). Null closes it. */
     openThread(id) {
       set((s) => { s.threadId = id && (threadOf(s.messages, id) ?? id); });
@@ -253,6 +258,7 @@ function createActions(repo, store) {
       openSeq++; // cancel any open of this chat that is still in flight
       await repo.deleteConversation(id);
       dropDrafts(id);
+      setPlace(id, null);
       set((s) => { s.conversations = s.conversations.filter((c) => c.id !== id); });
       if (get().activeId === id) await actions.openConversation(null);
       if (loadSettings().lastConversationId === id) actions.setSettings({ lastConversationId: null });
@@ -304,13 +310,16 @@ function createActions(repo, store) {
         s.conversations = conversations;
         s.archived = false; s.activeId = null; s.messages = []; s.view = 'list'; s.senderId = ME; s.senderLocked = false; s.drafts = allDrafts(); s.jump = null; s.replyTo = null; s.threadId = null;
       });
+      clearPlaces(); // after the open chat has closed, which notes its place
       actions.setSettings({ lastConversationId: null });
       return counts;
     },
     async wipeAll() {
       await repo.wipe();
+      await actions.openConversation(null);
       clearSettings();
       clearDrafts();
+      clearPlaces();
       location.reload();
     },
 

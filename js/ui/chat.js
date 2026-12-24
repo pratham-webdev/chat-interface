@@ -3,6 +3,12 @@ import { h, mount, avatarEl, refocus } from './dom.js';
 import { icon } from './icons.js';
 import { art } from './art.js';
 import { toastError } from './toast.js';
+import { openPopover } from './popover.js';
+import { openCalendar } from './calendar.js';
+import { openBackground } from './backgrounds.js';
+import { createFindBar } from './find-bar.js';
+import { getPlace, setPlace } from '../places.js';
+import { dayLabel } from '../util/time.js';
 import { ME } from '../repo.js';
 import { convDisplay, memberNames, personOf } from './model.js';
 import { renderMessages, chatMessages, highlightText, flash } from './messages.js';
@@ -56,11 +62,18 @@ export function initChat(app) {
         h('span', { class: 'ch-sub' }, sub)),
       d.group ? h('button', { class: 'ch-stack', type: 'button', onclick: details, dataset: { fk: 'ch-stack' }, 'aria-label': `${conv.memberIds.length} members` },
         others.slice(0, 3).map((p) => avatarEl(p, 'xs')), h('span', { class: 'n' }, String(conv.memberIds.length))) : null,
-      h('button', { class: 'icon-btn ch-more', type: 'button', 'aria-label': 'Chat details', title: 'Chat details', dataset: { fk: 'ch-more' }, onclick: details }, icon('dots', 20)),
+      h('button', { class: 'icon-btn ch-find', type: 'button', 'aria-label': 'Search in this chat', title: 'Search in this chat (Ctrl/⌘+Shift+F)', dataset: { fk: 'ch-find' }, onclick: () => refs.find.open() }, icon('search', 19)),
+      h('button', { class: 'icon-btn ch-more', type: 'button', 'aria-label': 'Chat menu', title: 'Chat menu', 'aria-haspopup': 'menu', dataset: { fk: 'ch-more' }, onclick: (e) => openPopover(e.currentTarget, [
+        { label: 'Search in this chat', icon: 'search', onSelect: () => refs.find.open() },
+        { label: 'Jump to a date', icon: 'calendar', disabled: !store.getState().messages.length, onSelect: () => openCalendar(app, refs.shown?.createdAt) },
+        { label: 'Background', icon: 'palette', onSelect: () => openBackground(app, conv.id) },
+        { label: 'Chat details', icon: 'info', onSelect: details },
+      ], { title: 'Chat' }) }, icon('dots', 20)),
     ];
   }
 
   function build(s) {
+    leave();
     const head = h('header', { class: 'ch' });
     const inner = h('div', { class: 'msgs-inner' });
     const msgs = h('div', { class: 'msgs', role: 'log', 'aria-label': 'Messages', tabindex: '-1' }, inner);
@@ -72,22 +85,70 @@ export function initChat(app) {
       msgs.scrollTo({ top: msgs.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     } }, icon('down', 22));
     composer.el.append(jump);
-    mount(root, head, msgs, composer.el);
+    const find = createFindBar(app, { onClose: () => composer.focus() });
+    const date = h('button', { type: 'button', tabindex: '-1', title: 'Jump to a date', onclick: () => openCalendar(app, refs.shown?.createdAt) });
+    const float = h('div', { class: 'day fday', 'aria-hidden': 'true' }, date);
+    mount(root, head, find.el, h('div', { class: 'fday-w' }, float), msgs, composer.el);
     refs?.ro?.disconnect();
     // When the composer grows (long draft, "Writing as" strip) or the window resizes,
     // stay pinned to the newest message if you were already at the bottom.
     msgs.addEventListener('scroll', () => {
+      if (refs?.msgs !== msgs) return; // a last event from a chat that has closed
       const below = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight;
       refs.pinned = below < NEAR_BOTTOM;
       jump.hidden = below < SHOW_JUMP;
+      trackPlace(float, date);
     }, { passive: true });
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (refs?.pinned) msgs.scrollTop = msgs.scrollHeight; }) : null;
     ro?.observe(msgs);
     ro?.observe(inner);
     ro?.observe(composer.el);
-    refs = { convId: s.activeId, head, msgs, inner, composer, count: -1, ro, pinned: true };
+    refs = { convId: s.activeId, head, msgs, inner, composer, find, count: -1, ro, pinned: true, shown: null, place: null, fade: 0 };
     const messageActions = attachMessageActions(app, msgs, () => paint(store.getState(), true), { onReply: () => refs?.composer.focus() });
     prev = {};
+  }
+
+  /** Note the message at the top, and show its day for a moment unless the day itself is on screen there. */
+  function trackPlace(float, date) {
+    const el = refs.msgs;
+    if (!el.clientHeight) return; // hidden: a phone showing the list
+    const nodes = refs.inner.children;
+    const top = el.scrollTop;
+    let lo = 0;
+    let hi = nodes.length - 1;
+    while (lo < hi) { // the first one that reaches below the top edge
+      const mid = (lo + hi) >> 1;
+      if (nodes[mid].offsetTop + nodes[mid].offsetHeight > top) hi = mid; else lo = mid + 1;
+    }
+    let i = lo;
+    while (nodes[i] && !nodes[i].matches('.msg')) i++;
+    const node = nodes[i];
+    refs.shown = node ? store.getState().messages.find((m) => m.id === node.dataset.id) ?? null : null;
+    refs.place = node && !refs.pinned ? { id: node.dataset.id, dy: node.offsetTop - top } : null;
+    let clash = !refs.shown || refs.pinned;
+    const room = float.offsetHeight + 16;
+    for (let j = lo; !clash && nodes[j] && nodes[j].offsetTop - top < room; j++) clash = nodes[j].matches('.day');
+    clearTimeout(refs.fade);
+    if (clash) { float.classList.remove('on'); return; }
+    date.textContent = dayLabel(refs.shown.createdAt);
+    float.classList.add('on');
+    refs.fade = setTimeout(() => float.classList.remove('on'), 1400);
+  }
+
+  /** Remember where this chat was left. */
+  function leave() {
+    if (!refs) return;
+    clearTimeout(refs.fade);
+    refs.find.close({ silent: true });
+    keepPlace();
+  }
+  const keepPlace = () => { if (refs && store.getState().conversations.some((c) => c.id === refs.convId)) setPlace(refs.convId, refs.place); };
+  /** Go back there, or to the newest message. */
+  function restorePlace() {
+    const place = getPlace(refs.convId);
+    const node = place && messageNode(place.id);
+    refs.pinned = !node;
+    refs.msgs.scrollTop = node ? node.offsetTop - place.dy : refs.msgs.scrollHeight;
   }
 
   function paint(s, keepScroll = false) {
@@ -105,7 +166,8 @@ export function initChat(app) {
     if (grew && messages.length === refs.count + 1) refs.inner.lastElementChild?.classList.add('arrive');
     refs.count = messages.length;
     refs.lastId = lastId;
-    if (!keepScroll && (fresh || grew || nearBottom)) el.scrollTop = el.scrollHeight;
+    if (fresh) restorePlace();
+    else if (!keepScroll && (grew || nearBottom)) el.scrollTop = el.scrollHeight;
     else el.scrollTop = top;
     markFound(s);
   }
@@ -118,11 +180,11 @@ export function initChat(app) {
     if (node || !s.jump) highlightText(node, s.jump?.query); // otherwise it's in the thread pane
   }
 
-  function jumpTo(id) {
-    const node = messageNode(id);
+  function jumpTo(jump) {
+    const node = messageNode(jump.id);
     if (!node) return;
     refs.pinned = false;
-    flash(refs.inner, node);
+    flash(refs.inner, node, jump);
   }
 
   /** A chat's own background; without one it follows the setting for all chats. */
@@ -140,6 +202,7 @@ export function initChat(app) {
       dress(null);
       if (built !== 'empty' || prev.hasChats !== s.conversations.length > 0) {
         built = 'empty';
+        leave();
         refs?.ro?.disconnect();
         refs = null;
         prev = { hasChats: s.conversations.length > 0 };
@@ -156,12 +219,24 @@ export function initChat(app) {
 
     if (isNew || prev.conv !== conv || prev.people !== s.people) mount(refs.head, header(conv, s));
     if (isNew || prev.messages !== s.messages || prev.people !== s.people || prev.memberIds !== conv.memberIds) paint(s);
+    // On a phone the chat stays built while the list shows.
+    if (!isNew && prev.view !== s.view) { if (s.view === 'chat') restorePlace(); else leave(); }
     refs.composer.update(s, conv);
-    if (s.jump && s.jump !== prev.jump) { markFound(s); jumpTo(s.jump.id); }
+    refs.find.update(s);
+    if (s.jump && s.jump !== prev.jump) { markFound(s); jumpTo(s.jump); }
     else if (prev.jump && !s.jump) markFound(s);
     if (isNew && !s.jump && matchMedia('(min-width: 720px)').matches) refs.composer.focus();
-    prev = { jump: s.jump, conv, people: s.people, messages: s.messages, memberIds: conv.memberIds };
+    prev = { view: s.view, jump: s.jump, conv, people: s.people, messages: s.messages, memberIds: conv.memberIds };
   }
+
+  addEventListener('pagehide', keepPlace);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keepPlace(); });
+  addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey) return;
+    if (!refs || store.getState().view !== 'chat' || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    refs.find.open();
+  });
 
   acceptDrops(root, () => refs?.composer);
   render(store.getState());

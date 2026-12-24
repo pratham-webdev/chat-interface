@@ -245,6 +245,14 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - **True black and white:** the setting `pure`, on top of System, Light or Dark. A coloured background still shows inside its chat. In light mode Workspace keeps its teal sidebar.
 - **Contrast:** a test checks text on every combination of style, theme and background for at least 4.5:1. It led to stronger times and links on my own bubbles and a slightly darker green.
 
+**2026-12-24, finding your place in a chat.**
+
+- **Floating date:** while you scroll up, the day of the topmost message shows over the list and fades shortly after. It gives way to a day divider in the same spot.
+- **Jump to a date:** from the floating date, any day divider or the chat menu. A month calendar offers the days that have messages; arrow keys move by day, Page Up and Page Down by month. Weeks start as the reader's language expects.
+- **Returning:** a chat left scrolled up reopens there. The top message's id and offset are kept per chat in localStorage (`practice-chat:places`), so new text sizes don't matter. Left at the bottom, or the message has gone: it opens at the newest. A search result always wins.
+- **Search in a chat:** the header's search button, the chat menu or Ctrl/⌘+Shift+F. It starts at the newest match; Enter goes to older ones, Shift+Enter to newer. In Workspace style a match in a thread opens it.
+- **Chat menu:** the header's three dots now open a menu (search, date, background, details) instead of going straight to details.
+
 ## Left to the builder
 
 - Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.

@@ -379,3 +379,36 @@ dialog.viewer[open] { display: flex; flex-direction: column; }
 .swipe-right.swiping::before { content: attr(data-right); right: 100%; }
 .cv.swipe-ready::before, .it.swipe-ready::before { background: var(--accent); color: var(--accent-ink); }
 @media (hover: none) { .cv, .it[data-id] { touch-action: pan-y pinch-zoom; } }
+
+/* ---------- Finding your place in a chat ---------- */
+::highlight(found-all) { background: color-mix(in srgb, var(--found) 45%, transparent); }
+.day > button:hover { color: var(--ink); }
+/* The day at the top of the list, floating over it while you scroll. */
+.fday-w { position: relative; z-index: 3; height: 0; flex: none; display: flex; justify-content: center; }
+#chat .fday { position: absolute; top: 8px; margin: 0; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+#chat .fday.on { opacity: 1; visibility: visible; }
+#chat .fday::before, #chat .fday::after { display: none; }
+#chat .fday > * { box-shadow: var(--shadow-s); }
+
+.findbar { flex: none; position: relative; z-index: 3; display: flex; align-items: center; gap: 2px; padding: 4px 8px 4px 16px; min-height: 52px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.fb-i { color: var(--ink-3); display: grid; }
+.findbar input { flex: 1; min-width: 0; min-height: 40px; padding: 0 8px; border: 0; background: none; outline: none; font-size: 1rem; }
+.findbar input::-webkit-search-cancel-button { display: none; }
+.findbar:focus-within { box-shadow: inset 0 -2px 0 var(--accent); }
+.fb-n { flex: none; font-size: .8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; padding-right: 4px; }
+.fb-up svg { rotate: 180deg; }
+.findbar .icon-btn { flex: none; }
+.findbar .icon-btn:disabled, .cal-top .icon-btn:disabled { opacity: .35; }
+@media (max-width: 359.98px) { .ch-find { display: none; } }
+@media (max-width: 379.98px) { .fb-i { display: none; } .findbar { padding-left: 8px; } }
+
+.cal-top { display: flex; align-items: center; justify-content: space-between; }
+.cal-m { font-size: 1rem !important; color: var(--ink) !important; }
+.cal-next svg { rotate: 180deg; }
+.cal { display: flex; flex-direction: column; gap: 2px; }
+.cal-w { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.cal-h { font-size: .75rem; color: var(--ink-3); padding: 4px 0; }
+.cal-d { width: 100%; min-height: 42px; border-radius: 10px; font-weight: 600; background: var(--accent-soft); }
+.cal-d:hover { background: var(--accent); color: var(--accent-ink); }
+.cal-d[aria-disabled] { background: none; color: var(--ink-3); font-weight: 400; cursor: default; }
+.cal-d.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
