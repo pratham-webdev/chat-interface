@@ -21,6 +21,7 @@
 [data-style="chat"] .cv { width: 100%; display: flex; gap: 14px; align-items: center; padding: 0 16px; height: 72px; text-align: left; }
 [data-style="chat"] .cv:hover { background: var(--panel-2); }
 [data-style="chat"] .cv.on { background: var(--panel-3); }
+@media (max-width: 719.98px) { [data-style="chat"] .cv.on:not(:hover) { background: none; } }
 [data-style="chat"] .cv-m { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: center; border-bottom: 1px solid var(--line); gap: 1px; }
 [data-style="chat"] .cv:last-child .cv-m { border-bottom-color: transparent; }
 [data-style="chat"] .cv-t { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -69,7 +70,7 @@
 [data-style="chat"] .bm.me .b .act { right: auto; left: -34px; }
 [data-style="chat"] .bm:hover .act, [data-style="chat"] .bm:focus-within .act, [data-style="chat"] .bm.menu-open .act { opacity: 1; }
 [data-style="chat"] .bm.editing .act { display: none; }
-/* Touch: no hover, so a tap on the bubble opens the menu instead. */
+/* Touch: no hover; press and hold the bubble to open the menu. */
 @media (hover: none) { [data-style="chat"] .b .act { display: none; } }
 [data-style="chat"] .bm.menu-open .b { box-shadow: 0 0 0 2px var(--accent-soft), 0 1px .5px rgb(0 0 0 / .13); }
 
@@ -89,6 +90,8 @@
 [data-style="chat"] .sender-chip { grid-area: chip; height: 44px; padding: 0 4px; border-radius: 999px; }
 [data-style="chat"] .sender-chip:hover { background: var(--panel-3); }
 [data-style="chat"] .sender-chip .sc-n { display: none; }
+[data-style="chat"] .box.grp { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "strip strip strip" "emo in send"; }
+[data-style="chat"] .box.grp .as-strip { padding: 3px 4px; border-left: 0; }
 [data-style="chat"] .box.as .sender-chip .av { box-shadow: 0 0 0 2px var(--panel-2), 0 0 0 4px var(--a); }
 [data-style="chat"] .composer textarea.in { grid-area: in; background: var(--panel); border-radius: 10px; padding: 11px 14px; min-height: 44px; }
 [data-style="chat"] .emo-btn { grid-area: emo; width: 40px; height: 44px; }

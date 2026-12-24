@@ -1,11 +1,32 @@
-// Edit, change sender and delete for a message. One delegated listener per message list.
+// What you can do with a message: copy, edit, change sender, delete. One delegated listener per message list.
+// To add an action, add an entry to ACTIONS below: it shows up in the menu, and any element inside a
+// message with data-act="<its id>" runs it too (that's how the Workspace toolbar works).
 import { h } from './dom.js';
-import { openPopover } from './popover.js';
+import { openPopover, closePopover } from './popover.js';
+import { pushLayer } from './back.js';
 import { ME } from '../repo.js';
 import { activeMembers, isReadOnly } from './model.js';
 import { focusMessage } from './messages.js';
 import { confirmDialog } from './dialogs.js';
-import { toastError } from './toast.js';
+import { toast, toastError } from './toast.js';
+
+const LONG_PRESS = 450;  // ms
+const MOVE_LIMIT = 10;   // px a finger may drift during a long press
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Older browsers, or a page without clipboard permission.
+    const ta = h('textarea', { style: { position: 'fixed', opacity: '0' }, 'aria-hidden': 'true' });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand?.('copy');
+    ta.remove();
+    if (!ok) throw new Error('Copy failed');
+  }
+}
 
 export function attachMessageActions(app, list, repaint) {
   const { store, actions } = app;
@@ -29,18 +50,19 @@ export function attachMessageActions(app, list, repaint) {
     const tx = node.querySelector('.tx');
     const ta = h('textarea', { class: 'ip edit-ta', rows: '2', 'aria-label': 'Edit message' });
     ta.value = m.text;
-    const cancel = () => { repaint(); restoreFocus(m.id); };
+    let releaseBack = () => {};
+    const cancel = () => { releaseBack(); repaint(); restoreFocus(m.id); };
     const save = async () => {
       const value = ta.value;
       if (!value.trim()) {
         if (await confirmDialog({ title: 'Delete this message?', message: 'You cleared the text. Delete the message instead? This can’t be undone.', confirm: 'Delete', danger: true })) {
           const i = indexOf(m.id);
-          try { await actions.deleteMessage(m.id); restoreFocus(m.id, i); } catch (e) { toastError(e); }
+          try { await actions.deleteMessage(m.id); releaseBack(); restoreFocus(m.id, i); } catch (e) { toastError(e); }
         } else ta.focus();
         return;
       }
       if (value === m.text) { cancel(); return; }
-      try { await actions.editMessage(m.id, value); restoreFocus(m.id); } catch (e) { toastError(e); }
+      try { await actions.editMessage(m.id, value); releaseBack(); restoreFocus(m.id); } catch (e) { toastError(e); }
     };
     const editor = h('div', { class: 'edit-box' }, ta,
       h('div', { class: 'edit-x' },
@@ -61,6 +83,7 @@ export function attachMessageActions(app, list, repaint) {
     node.querySelector('.tm')?.setAttribute('hidden', '');
     tx.replaceWith(editor);
     grow();
+    releaseBack = pushLayer(cancel);
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }
@@ -71,13 +94,13 @@ export function attachMessageActions(app, list, repaint) {
     if (!m || !conv) return;
     const s = store.getState();
     if (isReadOnly(conv, s.people)) { toastError({ code: 'READ_ONLY' }); return; }
-    markOpen(node, true);
     openPopover(anchor, activeMembers(conv, s.people).map((p) => ({
       label: p.id === ME ? `${p.name} (you)` : p.name,
       avatar: p,
       checked: p.id === m.senderId,
       onSelect: async () => { try { await actions.changeSender(m.id, p.id); restoreFocus(m.id); } catch (e) { toastError(e); } },
     })), { title: 'Change sender to', onClose: () => markOpen(node, false) });
+    markOpen(node, !!document.querySelector('.pop'));
   }
 
   async function remove(node) {
@@ -90,34 +113,72 @@ export function attachMessageActions(app, list, repaint) {
     try { await actions.deleteMessage(m.id); restoreFocus(m.id, i); } catch (e) { toastError(e); }
   }
 
-  function menu(node, anchor) {
-    const s = store.getState();
-    const ro = isReadOnly(convOf(), s.people);
-    markOpen(node, true);
-    openPopover(anchor, [
-      { label: 'Edit', icon: 'pen', onSelect: () => startEdit(node) },
-      ro ? null : { label: 'Change sender…', icon: 'swap', onSelect: () => chooseSender(node, anchor) },
-      'sep',
-      { label: 'Delete', icon: 'trash', danger: true, onSelect: () => remove(node) },
-    ].filter(Boolean), { title: 'Message', onClose: () => markOpen(node, false) });
+  async function copy(node) {
+    const m = msgOf(node.dataset.id);
+    if (!m) return;
+    try { await copyText(m.text); toast('Copied.'); } catch { toast('Couldn’t copy that. Select the text and copy it instead.', 'err'); }
   }
 
-  const touch = matchMedia('(hover: none)');
+  /**
+   * The message menu, top to bottom: { id, label, icon, danger?, sep? (line above), show?({ message, conv, readOnly }), run(node, anchor) }
+   */
+  const ACTIONS = [
+    { id: 'copy', label: 'Copy', icon: 'copy', run: copy },
+    { id: 'edit', label: 'Edit', icon: 'pen', run: startEdit },
+    { id: 'swap', label: 'Change sender…', icon: 'swap', show: (c) => !c.readOnly, run: chooseSender },
+    { id: 'delete', label: 'Delete', icon: 'trash', danger: true, sep: true, run: remove },
+  ];
+
+  /** at: open where the pointer is, instead of next to the anchor. */
+  function menu(node, anchor, at) {
+    const conv = convOf();
+    const ctx = { message: msgOf(node.dataset.id), conv, readOnly: isReadOnly(conv, store.getState().people) };
+    if (!ctx.message) return;
+    const items = ACTIONS.filter((a) => !a.show || a.show(ctx)).flatMap((a) => [
+      a.sep ? 'sep' : null,
+      { label: a.label, icon: a.icon, danger: a.danger, onSelect: () => a.run(node, anchor) },
+    ]).filter(Boolean);
+    if (at) closePopover(); // a second right-click moves the menu rather than closing it
+    openPopover(anchor, items, { title: 'Message', at, onClose: () => markOpen(node, false) });
+    markOpen(node, !!document.querySelector('.pop'));
+  }
+
   list.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
     const node = e.target.closest('.msg');
-    if (!node || !list.contains(node) || node.classList.contains('editing')) return;
-    if (!btn) {
-      // On touch screens there's no hover, so a tap on a message opens its actions (unless text is being selected).
-      if (touch.matches && !String(getSelection()).length) menu(node, node.querySelector('.b') || node);
-      return;
-    }
+    if (!btn || !node || !list.contains(node) || node.classList.contains('editing')) return;
     e.stopPropagation();
-    const act = btn.dataset.act;
-    if (act === 'menu') menu(node, btn);
-    else if (act === 'edit') startEdit(node);
-    else if (act === 'swap') chooseSender(node, btn);
-    else if (act === 'delete') remove(node);
+    if (btn.dataset.act === 'menu') menu(node, btn);
+    else ACTIONS.find((a) => a.id === btn.dataset.act)?.run(node, btn);
+  });
+
+  // Phones: press and hold a message. Computers: right-click it.
+  const pressable = (e) => {
+    const node = e.target.closest?.('.msg');
+    return node && list.contains(node) && !node.classList.contains('editing') ? node : null;
+  };
+  const openAt = (node, e) => menu(node, node.querySelector('.b') || node, { x: e.clientX, y: e.clientY });
+  let press = null;
+  const endPress = () => { if (press) { clearTimeout(press.timer); press.node.classList.remove('pressing'); press = null; } };
+  list.addEventListener('pointerdown', (e) => {
+    endPress();
+    const node = e.pointerType !== 'mouse' && e.isPrimary && pressable(e);
+    if (!node) return;
+    const at = { clientX: e.clientX, clientY: e.clientY };
+    node.classList.add('pressing');
+    press = { node, ...at, timer: setTimeout(() => { endPress(); navigator.vibrate?.(10); openAt(node, at); }, LONG_PRESS) };
+  });
+  list.addEventListener('pointermove', (e) => {
+    if (press && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) > MOVE_LIMIT) endPress();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'scroll']) list.addEventListener(type, endPress, { passive: true });
+  list.addEventListener('contextmenu', (e) => {
+    const node = pressable(e);
+    if (!node || e.shiftKey || String(getSelection())) return; // Shift, or selected text: the browser's own menu
+    e.preventDefault();
+    if (e.pointerType && e.pointerType !== 'mouse') return; // Android's own long press; the timer above handles it
+    endPress();
+    if (e.button === 2 || e.clientX || e.clientY) openAt(node, e);
   });
 
   // Keep the roving Tab stop on whichever message last had focus.
