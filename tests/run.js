@@ -2,6 +2,8 @@
 import { openDB, deleteDB, tx, req } from '../js/db.js';
 import { createRepo, ME } from '../js/repo.js';
 import { preparePhoto } from '../js/util/photo.js';
+import { shape } from '../js/util/record.js';
+import { duration } from '../js/util/time.js';
 import { createStore } from '../js/store.js';
 import { emojiCount } from '../js/util/emoji-only.js';
 import { snippet } from '../js/util/find.js';
@@ -544,6 +546,29 @@ test('photo preparation shrinks, straightens out types and refuses non-photos', 
   eq(`${j.kind} ${j.width}x${j.height} ${j.type}`, 'photo 1600x400 image/jpeg');
   eq((await preparePhoto(await file('image/png'))).type, 'image/png', 'small drawings stay sharp');
   await rejects(preparePhoto(new File(['nope'], 'x.jpg', { type: 'image/jpeg' })), 'BAD_PHOTO');
+});
+
+test('voice messages: stored, exported and checked', async () => {
+  const r = await fresh();
+  const [a] = await people(r, 'A');
+  const c = await r.openDirect(a.id);
+  const voice = { kind: 'voice', duration: 7400, peaks: [0, 50, 100], type: 'audio/webm', data: new Uint8Array([9, 8]).buffer };
+  const { message: m, conversation } = await r.sendMessage(c.id, a.id, '', { media: voice });
+  eq(conversation.lastMessage.media, 'voice');
+  await rejects(r.sendMessage(c.id, ME, '', { media: { ...voice, type: 'image/png' } }), 'BAD_MEDIA');
+  await rejects(r.sendMessage(c.id, ME, '', { media: { ...voice, peaks: [101] } }), 'BAD_MEDIA');
+  await rejects(r.sendMessage(c.id, ME, '', { media: { ...voice, duration: 0 } }), 'BAD_MEDIA');
+  const backup = JSON.parse(JSON.stringify(await r.exportAll()));
+  await r.wipe();
+  await r.importAll(backup);
+  eq(await bytesOf(r, m.id), 'audio/webm:9,8');
+  eq(JSON.stringify((await r.listMessages(c.id))[0].media), JSON.stringify(m.media));
+});
+
+test('the shape of a recording', () => {
+  eq(shape(new Float32Array([0, .1, -.4, .2, .8, 0]), 3).join(), '13,50,100');
+  eq(shape(new Float32Array(6), 3).join(), '0,0,0', 'silence is flat');
+  eq([999, 59_600, 75_000].map(duration).join(), '0:01,1:00,1:15');
 });
 
 test('direct chat with a deleted person is read-only', async () => {

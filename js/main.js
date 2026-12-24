@@ -13,6 +13,7 @@ import { initChat } from './ui/chat.js';
 import { initThread } from './ui/thread.js';
 import { trackViewport } from './ui/viewport.js';
 import { dropUndo } from './ui/undo.js';
+import { stopVoice } from './ui/voice.js';
 import { initMedia, forgetMedia, download } from './ui/media.js';
 import { trackChatView } from './ui/back.js';
 import { initSwitcher } from './ui/dlg-switch.js';
@@ -112,12 +113,12 @@ function createActions(repo, store) {
 
     /**
      * threadId: send into that message's thread instead of the chat.
-     * photos: from preparePhoto(). Each becomes a message; the text goes with the first.
+     * media: photos from preparePhoto(), or a recording. Each becomes a message; the text goes with the first.
      */
-    async send(text, { threadId, photos = [] } = {}) {
+    async send(text, { threadId, media = [] } = {}) {
       const { activeId, senderId } = get();
       const replyTo = threadId ? undefined : get().replyTo;
-      const items = photos.length ? photos.map((media, i) => ({ media, text: i ? '' : text })) : [{ text }];
+      const items = media.length ? media.map((m, i) => ({ media: m, text: i ? '' : text })) : [{ text }];
       const { messages, conversation } = await repo.sendMessages(activeId, senderId, items, { replyTo, threadId });
       set((s) => {
         if (s.activeId === conversation.id) s.messages = [...s.messages, ...messages];
@@ -268,6 +269,7 @@ function createActions(repo, store) {
       const counts = await repo.importAll(data);
       dropUndo();
       forgetMedia();
+      stopVoice();
       await repo.ensureMe();
       const [people, conversations] = await Promise.all([repo.listPeople(), repo.listConversations()]);
       openSeq++;

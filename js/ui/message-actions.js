@@ -13,6 +13,7 @@ import { focusMessage, setTabStop } from './messages.js';
 import { toast, toastError } from './toast.js';
 import { offerUndo, undoNow } from './undo.js';
 import { saveMedia } from './media.js';
+import { toggleVoice, nextRate } from './voice.js';
 import { openViewer } from './viewer.js';
 
 const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -48,10 +49,12 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
   }
   const indexOf = (id) => [...list.querySelectorAll('.msg')].findIndex((n) => n.dataset.id === id);
 
+  const canEdit = (m) => m.media?.kind !== 'voice'; // there's no text to change
+
   /** done: runs after the edit is saved or cancelled, instead of focusing the message. */
   function startEdit(node, done) {
     const m = msgOf(node.dataset.id);
-    if (!m || node.classList.contains('editing')) return;
+    if (!m || !canEdit(m) || node.classList.contains('editing')) return;
     const tx = node.querySelector('.tx'); // a photo may have no caption yet
     const label = m.media ? 'Edit caption' : 'Edit message';
     const ta = h('textarea', { class: 'ip edit-ta', rows: '2', 'aria-label': label, placeholder: m.media ? 'Add a caption' : null });
@@ -183,9 +186,11 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
     { id: 'reply', label: 'Reply', icon: 'reply', show: (c) => !c.readOnly && !inThread, run: reply },
     { id: 'thread', label: 'Reply in thread', icon: 'thread', show: (c) => !c.readOnly && canThread(), run: openThread },
     { id: 'copy', label: 'Copy', icon: 'copy', show: (c) => !!c.message.text, run: copy },
-    { id: 'save', label: 'Save photo', icon: 'download', show: (c) => !!c.message.media, run: save },
+    { id: 'save', label: (c) => (c.message.media.kind === 'voice' ? 'Save voice message' : 'Save photo'), icon: 'download', show: (c) => !!c.message.media, run: save },
     { id: 'photo', label: 'Open photo', show: () => false, run: openPhoto }, // tap it instead
-    { id: 'edit', label: (c) => (!c.message.media ? 'Edit' : c.message.text ? 'Edit caption' : 'Add a caption'), icon: 'pen', run: (node) => startEdit(node) },
+    { id: 'play', label: 'Play', show: () => false, run: (node) => toggleVoice(msgOf(node.dataset.id)) },
+    { id: 'rate', label: 'Speed', show: () => false, run: nextRate },
+    { id: 'edit', label: (c) => (!c.message.media ? 'Edit' : c.message.text ? 'Edit caption' : 'Add a caption'), show: (c) => canEdit(c.message), icon: 'pen', run: (node) => startEdit(node) },
     { id: 'swap', label: 'Change sender…', icon: 'swap', show: (c) => !c.readOnly, run: chooseSender },
     { id: 'delete', label: 'Delete', icon: 'trash', danger: true, sep: true, run: remove },
   ];
@@ -226,6 +231,7 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
   // Phones: press and hold a message, or swipe it right to reply. Computers: right-click it.
   attachPress(list, {
     find: (e) => {
+      if (e.type === 'pointerdown' && e.target.closest?.('.vo input')) return null; // dragging through a recording isn't a swipe
       const node = e.target.closest?.('.msg');
       return node && list.contains(node) && !node.classList.contains('editing') ? node : null;
     },
@@ -276,7 +282,7 @@ export function attachMessageActions(app, list, repaint, { onReply, inThread = f
   return {
     /** Edit the newest message from this sender (the up arrow in an empty message box). */
     editLast(senderId, done) {
-      const m = store.getState().messages.findLast((x) => x.senderId === senderId && byId(x.id));
+      const m = store.getState().messages.findLast((x) => x.senderId === senderId && canEdit(x) && byId(x.id));
       const node = m && byId(m.id);
       if (!node) return false;
       startEdit(node, done);

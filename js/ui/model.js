@@ -29,6 +29,10 @@ export function memberNames(conv, people, { youLabel = 'You' } = {}) {
 }
 
 /** The other side wrote last, so it's your turn to reply. */
+/** What to call a message without text. */
+export const MEDIA_LABEL = { photo: 'Photo', voice: 'Voice message' };
+export const MEDIA_ICON = { photo: 'photo', voice: 'mic' };
+
 export function isYourTurn(conv, people) {
   return !!conv.lastMessage && conv.lastMessage.senderId !== ME && !isReadOnly(conv, people);
 }

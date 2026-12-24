@@ -10,6 +10,7 @@ import { openChatDetails } from './dlg-group.js';
 import { createEmojiPicker } from './emoji.js';
 import { quoteText } from './messages.js';
 import { photoThumb } from './media.js';
+import { createRecorder } from './voice.js';
 import { createTray, imagesIn } from './attach.js';
 
 const clip = (s, n = 22) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -31,7 +32,12 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
   const send = h('button', { class: 'send', type: 'button', 'aria-label': 'Send', title: 'Send' }, icon('send', 18));
   const emo = h('button', { class: 'emo-btn', type: 'button', 'aria-label': 'Emoji', title: 'Emoji (or type : and a name)', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, icon('smile', 22));
   const tray = createTray(draftId, (focus) => { autosize(); if (focus && !touch.matches) ta.focus(); });
-  const box = h('div', { class: 'box' }, strip, tray.el, ta, h('div', { class: 'tb' }, chip, emo, tray.button, tray.inputs, hint, h('span', { class: 'grow' }), send));
+  const recorder = createRecorder(() => box, {
+    onSend: (voice) => actions.send('', { threadId, media: [voice] }), // whatever is typed stays in the box
+    done: () => { if (!touch.matches) ta.focus(); },
+  });
+  const box = h('div', { class: 'box' }, strip, tray.el, ta, h('div', { class: 'tb' }, chip, emo, tray.button, tray.inputs, recorder.button, hint, h('span', { class: 'grow' }), send), recorder.el);
+  box.classList.toggle('can-rec', !!recorder.button);
   const readonly = h('div', { class: 'readonly', hidden: true });
 
   // ---- Emoji: the button opens a browsable picker; ":name" in the text opens it filtered. ----
@@ -93,6 +99,7 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
     ta.style.height = 'auto';
     ta.style.height = `${Math.min(ta.scrollHeight, 168)}px`;
     send.disabled = !ready() || sending;
+    box.classList.toggle('ready', !!tray.count || !!ta.value.trim());
     box.classList.toggle('typed', !!ta.value);
   };
 
@@ -103,7 +110,7 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
     const text = ta.value;
     const { photos, done } = tray.take();
     try {
-      await actions.send(text, { threadId, photos });
+      await actions.send(text, { threadId, media: photos });
       done();
       // Keep anything typed while the message was being saved.
       ta.value = ta.value.startsWith(text) ? ta.value.slice(text.length) : '';
@@ -198,7 +205,7 @@ export function createComposer(app, { convId, threadId, onEditLast }) {
       h('div', { class: 'rbar-m' },
         h('span', { class: 'rq-n' }, `Replying to ${o.senderId === ME ? 'yourself' : p.name}`),
         h('span', { class: 'rq-t' }, quoteText(o))),
-      o.media ? photoThumb(o) : null,
+      o.media?.kind === 'photo' ? photoThumb(o) : null,
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancel reply', title: 'Cancel reply (Esc)', onclick: () => { actions.setReply(null); ta.focus(); } }, icon('x', 18)));
   }
 

@@ -27,7 +27,7 @@ messenger, without real people on the other end.
 
 - No networking, accounts, sync or multi-device support.
 - No AI or scripted auto-replies. The user writes both sides.
-- No attachments, voice, reactions or threads in v1. (Reactions, threads and photos came later; see *Changes since v1*.)
+- No attachments, voice, reactions or threads in v1. (All but general file attachments came later; see *Changes since v1*.)
 - No notifications or unread badges. With a single author they add nothing.
 
 ## Anti-goals (failure even if it "works")
@@ -222,6 +222,14 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - **Showing:** bytes are read only when a photo nears the screen, and its size is known beforehand, so the list doesn't move. Tapping opens it full screen, with the chat's other photos on either side and a Save button.
 - **Safety:** only JPEG, PNG, WebP and GIF are stored or imported. SVG is refused because it can carry scripts.
 - **Backups:** version 2 adds `media: [{ id, type, data: base64 }]`. A backup without media is still written as version 1, and version 1 still imports. If a photo's file is damaged, its message stays and says "Photo missing". A file can be up to 400 MB.
+
+**2026-12-24, voice messages.**
+
+- **Recording** (`js/util/record.js`, `js/ui/voice.js`): the microphone button asks for permission the first time. While recording, the message box shows the time, a level display, Discard (or Esc, or Back on phones) and Send. Whatever was typed stays. The sender and any reply quote are those chosen when you press Send. The longest is 15 minutes. Leaving the chat stops and discards the recording, so the microphone is never on out of sight.
+- **Chat style** shows the microphone in Send's place while there's nothing to send. **Workspace style** keeps both.
+- **Data:** the same `media` store as photos (no database change), with `media: { kind: 'voice', duration, peaks }` on the message. `peaks` is 40 loudness values for the graph. Recorded as WebM, MP4 or Ogg, whichever the browser offers first, at about 32 kbit/s.
+- **Playing:** play and pause, drag to a position, and 1×, 1.5× or 2×. One plays at a time, and it stops when you leave its chat. A voice message has no text, so it can't be edited; it can be saved as a file.
+- **Backups:** included, as version 2. A browser that can't play a recording's format says so when you press play.
 
 ## Left to the builder
 

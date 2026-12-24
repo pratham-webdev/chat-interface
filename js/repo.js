@@ -9,7 +9,7 @@ import { toBase64, fromBase64 } from './util/base64.js';
 export const ME = 'me';
 export const LIMITS = { name: 80, about: 500, text: 20000 };
 /** File types a message can carry. Everything else (SVG above all, which can hold scripts) is refused. */
-export const MEDIA_TYPES = { photo: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] };
+export const MEDIA_TYPES = { photo: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], voice: ['audio/webm', 'audio/mp4', 'audio/ogg'] };
 const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 /** Backups are read into memory in one piece, so there's a limit to what can be brought back. */
 export const MAX_BACKUP_BYTES = 400 * 1024 * 1024;
@@ -46,6 +46,11 @@ function mediaInfo(m) {
   if (!m || typeof m !== 'object') return null;
   const side = (v) => Number.isInteger(v) && v > 0 && v <= 20000;
   if (m.kind === 'photo' && side(m.width) && side(m.height)) return { kind: 'photo', width: m.width, height: m.height };
+  const { duration, peaks } = m;
+  if (m.kind === 'voice' && Number.isInteger(duration) && duration > 0 && duration <= 3_600_000
+    && Array.isArray(peaks) && peaks.length > 0 && peaks.length <= 100 && peaks.every((p) => Number.isInteger(p) && p >= 0 && p <= 100)) {
+    return { kind: 'voice', duration, peaks: [...peaks] };
+  }
   return null;
 }
 /** { info, type, data } ready to store, or null when there's no media. */
@@ -275,7 +280,7 @@ export function createRepo(db) {
   /**
    * replyTo: id of the message this one answers. Dropped if that message has gone.
    * threadId: id of the message whose thread this belongs to. Threads don't nest.
-   * media: { kind: 'photo', width, height, type, data: ArrayBuffer }. The text may then be empty.
+   * media: { kind: 'photo', width, height, type, data: ArrayBuffer } or { kind: 'voice', duration (ms), peaks, type, data }. The text may then be empty.
    */
   async function sendMessage(convId, senderId, text, { media, ...opts } = {}) {
     const { messages, conversation } = await sendMessages(convId, senderId, [{ text, media }], opts);
@@ -328,7 +333,7 @@ export function createRepo(db) {
     });
   }
 
-  /** A message's photo: { type, data }, or null. */
+  /** A message's photo or recording: { type, data }, or null. */
   async function getMedia(id) {
     return (await tx(db, ['media'], 'readonly', (t) => req(t.objectStore('media').get(id)))) ?? null;
   }
