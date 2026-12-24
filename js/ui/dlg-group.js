@@ -44,7 +44,7 @@ function directDialog(app, conv) {
       return [
         h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', textAlign: 'center' } },
           avatarEl(d, 'xl'),
-          h('h3', { style: { fontSize: '18px', color: 'var(--ink)' } }, d.name, d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null),
+          h('h3', { style: { fontSize: '1.125rem', color: 'var(--ink)' } }, d.name, d.deleted ? h('span', { class: 'muted' }, ' (deleted)') : null),
           d.other.about ? h('p', { class: 'dlg-msg' }, d.other.about) : null,
           stats(app, conv)),
         d.deleted ? null : h('button', { class: 'btn', type: 'button', onclick: async () => { api.close(); await openPersonForm(app, personOf(store(app).people, d.other.id)); } }, icon('pen', 17), `Edit ${d.name}`),

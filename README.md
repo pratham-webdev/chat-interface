@@ -61,6 +61,7 @@ The search box finds chats by name or member, and messages by what they say. Pic
 - **On a phone:** press and hold a message for its menu. Back closes whatever is open, then the chat.
 
 - **Whose turn:** a dot in the chat list marks chats where the other person wrote last. The ticks on your messages are only for looks; they turn coloured once someone has written back.
+- **Text size and background:** in Settings. Text also follows the font size set in your browser.
 - **Install it:** in Chrome or Edge, use Install app in Settings, or "Add to Home screen" in the browser menu.
 
 ## Tests and manual checklist
@@ -75,6 +76,8 @@ Manual, before a release:
 - [ ] A half-written message survives switching chats and reloading, and shows as a draft in the list.
 - [ ] On Android: Back closes a menu, dialog, emoji picker or edit first, then the chat, and only then leaves the app.
 - [ ] Enter vs Shift+Enter, and the inverted setting (also in the inline editor).
+- [ ] Text size: all four sizes at 320px wide, in both styles. Nothing is cut off, and the size survives a reload.
+- [ ] The browser's own font size setting changes the app's text too.
 - [ ] At 375px: list and chat panes, Back button, tab bar; round New button; pressing and holding a message opens its menu.
 - [ ] On a phone: the keyboard stays up after tapping Send, and the newest message stays visible when the keyboard opens.
 - [ ] Emoji: the button opens the picker (search, categories, recents); `:name` in the message box suggests emoji.

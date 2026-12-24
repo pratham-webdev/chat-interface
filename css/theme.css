@@ -1,4 +1,13 @@
-/* Design tokens. Light/dark via light-dark(); data-theme on <html> forces one. */
+/* Design tokens. Light/dark via light-dark(); data-theme on <html> forces one.
+   Font sizes are in rem everywhere (1rem = 16px by default), so they follow both the browser's
+   own font size and the Text size setting. Only avatar initials and the emoji picker stay in px. */
+html { font-size: calc(100% * var(--text-scale, 1)); }
+html[data-text="small"]   { --text-scale: .9; }
+html[data-text="large"]   { --text-scale: 1.15; }
+html[data-text="largest"] { --text-scale: 1.3; }
+/* iPhones: no surprise text growth in landscape. Not set elsewhere, because on Android it would switch off the phone's own text scaling. */
+@supports (-webkit-touch-callout: none) { html { -webkit-text-size-adjust: 100%; } }
+
 :root {
   color-scheme: light dark;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
