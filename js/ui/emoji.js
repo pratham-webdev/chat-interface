@@ -1,5 +1,6 @@
 // Emoji picker: browse by category, search by name, or type ":" in the message box.
 // No dependencies; the emoji render with the device's own emoji font.
+import { pushLayer } from './back.js';
 import { h, mount } from './dom.js';
 
 const RECENT_KEY = 'practice-chat:emoji-recent';
@@ -158,6 +159,7 @@ export function createEmojiPicker({ onPick, onClose }) {
     return true;
   }
 
+  let releaseBack = () => {};
   let outside = null;
   function listenOutside(on) {
     if (on && !outside) {
@@ -177,6 +179,8 @@ export function createEmojiPicker({ onPick, onClose }) {
     get activeId() { return results.length ? `${id}-${active}` : ''; },
     keyNav,
     openBrowse({ focusSearch = true } = {}) {
+      releaseBack();
+      releaseBack = pushLayer(() => api.close());
       mode = 'browse';
       el.hidden = false;
       el.classList.remove('colon');
@@ -214,6 +218,7 @@ export function createEmojiPicker({ onPick, onClose }) {
     close() {
       if (!mode) return;
       mode = null;
+      releaseBack();
       results = [];
       el.hidden = true;
       listenOutside(false);

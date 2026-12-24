@@ -45,6 +45,7 @@
 [data-style="workspace"] .it { display: flex; align-items: center; gap: 9px; padding: 0 8px; min-height: 32px; border-radius: 7px; font-size: 14.5px; color: var(--side-dim); text-align: left; width: 100%; }
 [data-style="workspace"] .it:hover { background: var(--side-hover); }
 [data-style="workspace"] .it.on { background: var(--side-on); color: #fff; }
+[data-style="workspace"] .it-draft { margin-left: auto; opacity: .85; }
 [data-style="workspace"] .it.bold { color: #fff; font-weight: 650; }
 [data-style="workspace"] .it-gl { width: 20px; display: grid; place-items: center; opacity: .85; flex: none; }
 [data-style="workspace"] .it-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -94,7 +95,7 @@
 [data-style="workspace"] .bar button { width: 34px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: var(--ink-2); }
 [data-style="workspace"] .bar button:hover { background: var(--panel-2); color: var(--ink); }
 [data-style="workspace"] .bar button.del:hover { color: var(--danger); }
-/* Touch: no hover, so a tap on the row opens the menu instead. */
+/* Touch: no hover; press and hold the row to open the menu. */
 @media (hover: none) { [data-style="workspace"] .bar { display: none; } }
 
 /* Composer */
@@ -103,7 +104,11 @@
 [data-style="workspace"] .box:focus-within { border-color: color-mix(in srgb, var(--ink) 50%, transparent); }
 [data-style="workspace"] .box.as { border-color: var(--a); box-shadow: 0 0 0 1px var(--a); }
 [data-style="workspace"] .as-strip { padding: 6px 8px 6px 12px; background: color-mix(in srgb, var(--a) 12%, var(--panel)); }
-[data-style="workspace"] .as-strip .back-me { background: none; text-decoration: underline; padding: 4px 8px; }
+[data-style="workspace"] .box.grp:not(.as) .as-strip { background: none; }
+[data-style="workspace"] .box.grp .as-strip { padding: 5px 8px 3px 6px; }
+[data-style="workspace"] .stay { border-radius: 7px; background: var(--panel); }
+[data-style="workspace"] .face { border-radius: 7px; }
+[data-style="workspace"] .face .av { border-radius: 5px; }
 [data-style="workspace"] .composer textarea.in { padding: 12px 14px 6px; min-height: 46px; }
 [data-style="workspace"] .tb { display: flex; align-items: center; gap: 8px; padding: 4px 8px 8px; }
 [data-style="workspace"] .tb .grow { flex: 1; }
@@ -119,5 +124,6 @@
   [data-style="workspace"] #tabbar .rail-btn { color: var(--side-dim); }
   [data-style="workspace"] #tabbar .rail-btn[aria-current="page"] { color: #fff; }
   [data-style="workspace"] .rm { padding-inline: 12px; }
+  [data-style="workspace"] .it.on:not(:hover) { background: none; color: var(--side-ink); }
   [data-style="workspace"] .composer { padding: 4px 10px 10px; }
 }

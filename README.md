@@ -31,10 +31,17 @@ Every visitor gets their own empty app; nobody can see anyone else's chats.
 | --- | --- |
 | Enter | Send (Shift+Enter for a new line; you can flip this in Settings) |
 | Alt+↑ / Alt+↓ | Switch who you're writing as |
+| Right-click a message | Open its menu (Shift+right-click for the browser's own) |
 | `:` then a name (e.g. `:smile`) | Search emoji; ↑/↓ to choose, Enter or Tab to insert, Esc to close |
 | Esc | Close a menu or dialog, cancel an edit |
 | Tab into the messages, then ↑ / ↓ / Home / End | Move between messages |
 | Enter on a focused message | Open its actions (E edits, Delete deletes) |
+
+## Handy to know
+
+- **Writing as someone else:** in a direct chat, tap the picture beside the message box to swap. In a group, tap a face above the box. You go back to yourself after each message; press **Stay** to keep writing as that person.
+- **Drafts:** half-written messages are saved for each chat, on this device, and marked in the chat list.
+- **On a phone:** press and hold a message for its menu. Back closes whatever is open, then the chat.
 
 ## Tests and manual checklist
 
@@ -44,9 +51,11 @@ Manual, before a release:
 
 - [ ] Theme persists across reloads with no flash of the wrong theme.
 - [ ] Style switch (Chat / Workspace) is instant and persists.
-- [ ] Writing as someone else: via the chip and Alt+↑/↓; resets to you after sending and when switching chat.
+- [ ] Writing as someone else: one tap (picture in direct chats, faces in groups) and Alt+↑/↓; resets to you after sending and when switching chat; Stay keeps it after sending.
+- [ ] A half-written message survives switching chats and reloading, and shows as a draft in the list.
+- [ ] On Android: Back closes a menu, dialog, emoji picker or edit first, then the chat, and only then leaves the app.
 - [ ] Enter vs Shift+Enter, and the inverted setting (also in the inline editor).
-- [ ] At 375px: list and chat panes, Back button, tab bar; tapping a message opens its menu.
+- [ ] At 375px: list and chat panes, Back button, tab bar; round New button; pressing and holding a message opens its menu.
 - [ ] On a phone: the keyboard stays up after tapping Send, and the newest message stays visible when the keyboard opens.
 - [ ] Emoji: the button opens the picker (search, categories, recents); `:name` in the message box suggests emoji.
 - [ ] A 300-character unbroken word wraps.
@@ -63,6 +72,7 @@ css/                  theme tokens, base components, layout, and one file per ch
 js/main.js            boot + actions
 js/db.js, js/repo.js  IndexedDB wrapper and domain operations
 js/store.js           tiny state container
+js/drafts.js          unsent text per chat (localStorage)
 js/ui/                views and dialogs
 tests.html            in-browser tests for the data layer
 docs/                 design spec, plan and mockups
