@@ -1,4 +1,4 @@
-# Publishes only the app (index.html, manifest.webmanifest, css/, icons/, js/) to GitHub Pages.
+# Publishes only the app (index.html, manifest.webmanifest, sw.js, css/, icons/, js/) to GitHub Pages.
 # docs/, tests, README and serve.mjs stay in the repo but are not part of the site.
 name: Deploy to GitHub Pages
 
@@ -28,7 +28,7 @@ jobs:
       - name: Collect the app files (allowlist)
         run: |
           mkdir _site
-          cp -r index.html .nojekyll manifest.webmanifest css icons js _site/
+          cp -r index.html sw.js .nojekyll manifest.webmanifest css icons js _site/
           echo "Publishing:" && find _site -type f | sort
 
       - uses: actions/configure-pages@v5

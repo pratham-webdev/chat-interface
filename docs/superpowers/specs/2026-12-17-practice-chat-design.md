@@ -262,6 +262,14 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 
 **2026-12-24, message box.** In Workspace style the row of keyboard hints shows only while the box is focused and has text; its space is kept, and the Send button's tooltip has the same hints. Recording has a taller wave in the accent colour that slides (it steps with reduced motion), a larger timer, and pause and continue. The length and the 15 minute limit count only what was recorded.
 
+**2026-12-24, works offline.** `sw.js` and `js/offline.js`. Not used on localhost.
+
+- **Online:** the newest version is always asked for, so there is no version number to keep and no "update available" message. If the page has no good answer in 3 seconds, the whole visit uses the saved copy.
+- **Whole copies only:** files are collected per visit, and the copy becomes the one to use only after the app has started and every file is in. If the connection drops while the app loads, the page reloads once into the saved copy instead of mixing versions.
+- **From the second visit:** the first visit saves the files.
+- **Shared address:** cache names start with `practice-chat-files`; no other caches are touched. Chats are never put there.
+- **Way out:** `docs/remove-offline.js`, tested along with the rest.
+
 ## Left to the builder
 
 - Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.
