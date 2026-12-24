@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { convDisplay, personOf } from './model.js';
 import { renderMessages, focusMessage, highlightText, flash } from './messages.js';
 import { createComposer } from './composer.js';
+import { acceptDrops } from './attach.js';
 import { attachMessageActions } from './message-actions.js';
 import { pushLayer } from './back.js';
 
@@ -110,6 +111,7 @@ export function initThread(app) {
     if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); actions.openThread(null); }
   });
 
+  acceptDrops(root, () => refs?.composer);
   render(store.getState());
   store.subscribe(render);
 }

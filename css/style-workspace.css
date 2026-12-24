@@ -185,3 +185,8 @@
   [data-style="workspace"] .th-head { padding-left: 16px; }
   [data-style="workspace"] .th-link { min-height: 2.5rem; }
 }
+
+/* Photos */
+[data-style="workspace"] .ph { margin: 4px 0; border: 1px solid var(--line); }
+[data-style="workspace"] .att-btn { width: 32px; height: 30px; border-radius: 7px; }
+[data-style="workspace"] .tray { padding: 10px 12px 2px; }

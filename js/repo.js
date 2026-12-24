@@ -4,9 +4,15 @@ import { tx, req, STORES } from './db.js';
 import { PALETTE, defaultColor } from './util/avatar.js';
 import { matcher } from './util/find.js';
 import { plainText } from './util/format.js';
+import { toBase64, fromBase64 } from './util/base64.js';
 
 export const ME = 'me';
 export const LIMITS = { name: 80, about: 500, text: 20000 };
+/** File types a message can carry. Everything else (SVG above all, which can hold scripts) is refused. */
+export const MEDIA_TYPES = { photo: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] };
+const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
+/** Backups are read into memory in one piece, so there's a limit to what can be brought back. */
+export const MAX_BACKUP_BYTES = 400 * 1024 * 1024;
 const MAX_TS = Date.UTC(9999, 0, 1);
 
 const err = (code, message) => Object.assign(new Error(message || code), { code });
@@ -27,11 +33,28 @@ function cleanAbout(about) {
   const s = String(about ?? '').trim();
   return s ? [...s].slice(0, LIMITS.about).join('') : undefined;
 }
-function cleanText(text) {
+/** optional: there's a photo, so having no text is fine. */
+function cleanText(text, optional = false) {
   const s = String(text ?? '').replace(/^\s*\n|\s+$/g, ''); // keep leading indentation of the first line, drop blank edges
+  if (!s.trim() && optional) return '';
   if (!s.trim()) throw err('EMPTY_MESSAGE', 'Message is empty');
   if (s.length > LIMITS.text) throw err('TOO_LONG', 'Message is too long');
   return s;
+}
+/** What the message itself remembers about its media, or null if that's malformed. */
+function mediaInfo(m) {
+  if (!m || typeof m !== 'object') return null;
+  const side = (v) => Number.isInteger(v) && v > 0 && v <= 20000;
+  if (m.kind === 'photo' && side(m.width) && side(m.height)) return { kind: 'photo', width: m.width, height: m.height };
+  return null;
+}
+/** { info, type, data } ready to store, or null when there's no media. */
+function cleanMedia(m) {
+  if (!m) return null;
+  const info = mediaInfo(m);
+  if (!info || !MEDIA_TYPES[info.kind].includes(m.type) || !(m.data instanceof ArrayBuffer) || !m.data.byteLength) throw err('BAD_MEDIA', 'Not a file this app can keep');
+  if (m.data.byteLength > MAX_MEDIA_BYTES) throw err('MEDIA_TOO_BIG', 'File is too big');
+  return { info, type: m.type, data: m.data };
 }
 const cleanColor = (c, id) => (PALETTE.includes(c) ? c : defaultColor(id));
 const byConvRange = (convId) => IDBKeyRange.bound([convId, -Infinity], [convId, Infinity]);
@@ -41,7 +64,12 @@ async function latestMessage(t, convId) {
   const cursor = await req(t.objectStore('messages').index('byConv').openCursor(byConvRange(convId), 'prev'));
   return cursor ? cursor.value : null;
 }
-const summary = (m) => (m ? { id: m.id, text: m.text, senderId: m.senderId, createdAt: m.createdAt } : undefined);
+function summary(m) {
+  if (!m) return undefined;
+  const s = { id: m.id, text: m.text, senderId: m.senderId, createdAt: m.createdAt };
+  if (m.media) s.media = m.media.kind;
+  return s;
+}
 
 async function refreshLast(t, conv) {
   const last = await latestMessage(t, conv.id);
@@ -200,11 +228,11 @@ export function createRepo(db) {
   }
 
   function deleteConversation(id) {
-    return tx(db, ['conversations', 'messages'], 'readwrite', async (t) => {
+    return tx(db, ['conversations', 'messages', 'media'], 'readwrite', async (t) => {
       await req(t.objectStore('conversations').delete(id));
       const store = t.objectStore('messages');
       const keys = await req(store.index('byConv').getAllKeys(byConvRange(id)));
-      for (const k of keys) store.delete(k);
+      for (const k of keys) { store.delete(k); t.objectStore('media').delete(k); }
     });
   }
 
@@ -247,42 +275,70 @@ export function createRepo(db) {
   /**
    * replyTo: id of the message this one answers. Dropped if that message has gone.
    * threadId: id of the message whose thread this belongs to. Threads don't nest.
+   * media: { kind: 'photo', width, height, type, data: ArrayBuffer }. The text may then be empty.
    */
-  function sendMessage(convId, senderId, text, { replyTo, threadId } = {}) {
+  async function sendMessage(convId, senderId, text, { media, ...opts } = {}) {
+    const { messages, conversation } = await sendMessages(convId, senderId, [{ text, media }], opts);
+    return { message: messages[0], conversation };
+  }
+
+  /** Several messages at once, e.g. one per photo: all are sent, or none. Only the first is the reply. */
+  function sendMessages(convId, senderId, items, { replyTo, threadId } = {}) {
     let clean;
-    try { clean = cleanText(text); } catch (e) { return Promise.reject(e); }
-    return tx(db, ['people', 'conversations', 'messages'], 'readwrite', async (t) => {
+    try {
+      clean = items.map((it) => {
+        const media = cleanMedia(it.media);
+        return { media, text: cleanText(it.text, !!media) };
+      });
+    } catch (e) { return Promise.reject(e); }
+    return tx(db, ['people', 'conversations', 'messages', 'media'], 'readwrite', async (t) => {
       const convs = t.objectStore('conversations');
       const c = await mustGet(convs, convId);
       await assertWritable(t, c);
       await activeSender(t, c, senderId);
-      // Strictly increasing timestamps keep the order stable even for two sends in the same millisecond.
-      const createdAt = Math.min(MAX_TS, Math.max(Date.now(), (c.lastMessage?.createdAt ?? 0) + 1));
-      const m = { id: uid(), conversationId: convId, senderId, text: clean, createdAt };
-      if (replyTo && (await req(t.objectStore('messages').get(replyTo)))?.conversationId === convId) m.replyTo = replyTo;
+      const quoted = !!replyTo && (await req(t.objectStore('messages').get(replyTo)))?.conversationId === convId;
+      let thread;
       if (threadId) {
         const root = await req(t.objectStore('messages').get(threadId));
         // The first message may have been deleted; its replies keep the thread going.
         const alive = root ? root.conversationId === convId
           : (await req(t.objectStore('messages').index('byConv').getAll(byConvRange(convId)))).some((x) => x.threadId === threadId);
         if (!alive) throw err('NOT_FOUND', 'That thread is gone');
-        m.threadId = root?.threadId ?? threadId;
+        thread = root?.threadId ?? threadId;
       }
-      await req(t.objectStore('messages').add(m));
-      c.lastMessage = summary(m);
-      c.updatedAt = createdAt;
-      c.lastOpenedAt = createdAt; // you're in the chat when you send, so it isn't "new activity"
+      const messages = [];
+      for (const { text, media } of clean) {
+        // Strictly increasing timestamps keep the order stable even for two sends in the same millisecond.
+        const createdAt = Math.min(MAX_TS, Math.max(Date.now(), (c.lastMessage?.createdAt ?? 0) + 1));
+        const m = { id: uid(), conversationId: convId, senderId, text, createdAt };
+        if (quoted && !messages.length) m.replyTo = replyTo;
+        if (thread) m.threadId = thread;
+        if (media) {
+          m.media = media.info;
+          await req(t.objectStore('media').add({ id: m.id, type: media.type, data: media.data }));
+        }
+        await req(t.objectStore('messages').add(m));
+        messages.push(m);
+        c.lastMessage = summary(m);
+        c.updatedAt = createdAt;
+        c.lastOpenedAt = createdAt; // you're in the chat when you send, so it isn't "new activity"
+      }
       await req(convs.put(c));
-      return { message: m, conversation: c };
+      return { messages, conversation: c };
     });
   }
 
+  /** A message's photo: { type, data }, or null. */
+  async function getMedia(id) {
+    return (await tx(db, ['media'], 'readonly', (t) => req(t.objectStore('media').get(id)))) ?? null;
+  }
+
+  /** The text may be emptied only when there's a photo to keep. */
   function editMessage(id, text) {
-    let clean;
-    try { clean = cleanText(text); } catch (e) { return Promise.reject(e); }
     return tx(db, ['conversations', 'messages'], 'readwrite', async (t) => {
       const msgs = t.objectStore('messages');
       const m = await mustGet(msgs, id);
+      const clean = cleanText(text, !!m.media);
       if (m.text !== clean) {
         m.text = clean;
         m.editedAt = Date.now();
@@ -333,36 +389,43 @@ export function createRepo(db) {
     });
   }
 
+  /** Resolves with everything restoreMessage needs to undo it. */
   function deleteMessage(id) {
-    return tx(db, ['conversations', 'messages'], 'readwrite', async (t) => {
+    return tx(db, ['conversations', 'messages', 'media'], 'readwrite', async (t) => {
       const msgs = t.objectStore('messages');
       const m = await mustGet(msgs, id);
+      const media = m.media ? await req(t.objectStore('media').get(id)) : undefined;
       await req(msgs.delete(id));
+      await req(t.objectStore('media').delete(id));
       const c = await mustGet(t.objectStore('conversations'), m.conversationId);
-      return { message: m, conversation: await refreshLast(t, c) };
+      return { message: m, media, conversation: await refreshLast(t, c) };
     });
   }
 
   /** Put a deleted message back exactly as it was: same id, time and place in the chat. */
-  function restoreMessage(message) {
-    return tx(db, ['conversations', 'messages'], 'readwrite', async (t) => {
+  function restoreMessage(message, media) {
+    return tx(db, ['conversations', 'messages', 'media'], 'readwrite', async (t) => {
       const c = await mustGet(t.objectStore('conversations'), message.conversationId);
       await req(t.objectStore('messages').put(message));
+      if (media) await req(t.objectStore('media').put(media));
       return { message, conversation: await refreshLast(t, c) };
     });
   }
 
   /* ---------------- Backup ---------------- */
 
-  function exportAll() {
-    return tx(db, STORES, 'readonly', async (t) => ({
-      app: 'practice-chat',
-      version: 1,
-      exportedAt: Date.now(),
-      people: await req(t.objectStore('people').getAll()),
-      conversations: await req(t.objectStore('conversations').getAll()),
-      messages: await req(t.objectStore('messages').getAll()),
-    }));
+  /** Version 2 adds media (as base64). Without any, it's still version 1. */
+  async function exportAll() {
+    const all = await tx(db, STORES, 'readonly', async (t) => {
+      const out = {};
+      for (const s of STORES) out[s] = await req(t.objectStore(s).getAll());
+      return out;
+    });
+    const { media, ...rest } = all;
+    if (media.reduce((n, m) => n + m.data.byteLength * 4 / 3, 0) > MAX_BACKUP_BYTES * .9) throw err('BACKUP_TOO_BIG', 'Too much media for one file');
+    const data = { app: 'practice-chat', version: media.length ? 2 : 1, exportedAt: Date.now(), ...rest };
+    if (media.length) data.media = await Promise.all(media.map(async (m) => ({ id: m.id, type: m.type, data: await toBase64(m.data) })));
+    return data;
   }
 
   function importAll(data) {
@@ -384,7 +447,7 @@ export function createRepo(db) {
   return {
     ensureMe, listPeople, createPerson, updatePerson, softDeletePerson,
     listConversations, openDirect, createGroup, updateGroup, deleteConversation, setPinned, markOpened,
-    listMessages, searchMessages, sendMessage, editMessage, changeSender, toggleReaction, deleteMessage, restoreMessage,
+    listMessages, searchMessages, sendMessage, sendMessages, getMedia, editMessage, changeSender, toggleReaction, deleteMessage, restoreMessage,
     exportAll, importAll, wipe,
   };
 }
@@ -395,8 +458,9 @@ export function validateImport(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw bad('not an object');
   if (data.app !== 'practice-chat') throw bad('wrong app');
   if (!isNum(data.version) || data.version < 1) throw bad('missing version');
-  if (data.version > 1) throw bad('made by a newer version of the app');
-  for (const k of STORES) if (!Array.isArray(data[k])) throw bad(`missing ${k}`);
+  if (data.version > 2) throw bad('made by a newer version of the app');
+  for (const k of STORES) if (!Array.isArray(data[k]) && !(k === 'media' && data.media === undefined)) throw bad(`missing ${k}`);
+  const files = new Map((data.media ?? []).filter((f) => f && isStr(f.id)).map((f) => [f.id, f]));
 
   const now = Date.now();
   // Timestamps must be real dates the UI can format (Date tops out at 8.64e15 ms).
@@ -450,10 +514,12 @@ export function validateImport(data) {
 
   const ids = new Set();
   const messages = [];
+  const media = [];
   for (const m of data.messages) {
     if (!m || !isStr(m.id) || !m.id || ids.has(m.id)) throw bad('bad message');
     if (!convs.has(m.conversationId) || !people.has(m.senderId)) throw bad('message refers to a missing chat or person');
-    if (!isStr(m.text) || !m.text.trim() || m.text.length > LIMITS.text) throw bad('bad message text');
+    const info = mediaInfo(m.media);
+    if (!isStr(m.text) || (!m.text.trim() && !info) || m.text.length > LIMITS.text) throw bad('bad message text');
     const conv = convs.get(m.conversationId);
     // In a direct chat only its two members can have written; groups may hold messages from removed members.
     if (conv.type === 'direct' && !conv.memberIds.includes(m.senderId)) throw bad('message from someone outside the chat');
@@ -472,6 +538,13 @@ export function validateImport(data) {
         .filter((r) => r.by.length);
       if (reactions.length) rec.reactions = reactions;
     }
+    if (info) {
+      // A photo whose bytes are missing or unreadable leaves its message, which then says so.
+      rec.media = info;
+      const f = files.get(m.id);
+      const bytes = f && MEDIA_TYPES[info.kind].includes(f.type) ? fromBase64(f.data) : null;
+      if (bytes?.byteLength && bytes.byteLength <= MAX_MEDIA_BYTES) media.push({ id: m.id, type: f.type, data: bytes });
+    }
     messages.push(rec);
   }
   // A reply may outlive its original, but it can't answer a message in another chat.
@@ -489,5 +562,5 @@ export function validateImport(data) {
   }
   for (const c of convs.values()) if (c.lastMessage && c.lastMessage.createdAt > c.updatedAt) c.updatedAt = c.lastMessage.createdAt;
 
-  return { people: [...people.values()], conversations: [...convs.values()], messages };
+  return { people: [...people.values()], conversations: [...convs.values()], messages, media };
 }

@@ -7,6 +7,7 @@ import { richText } from './richtext.js';
 import { ME } from '../repo.js';
 import { personOf } from './model.js';
 import { emojiCount } from '../util/emoji-only.js';
+import { photoEl, photoThumb, reuseMedia } from './media.js';
 import { matcher } from '../util/find.js';
 import { shortTime, clock, dayLabel, sameDay, fullTime } from '../util/time.js';
 
@@ -27,10 +28,13 @@ function quote(m, { byId, people, style }) {
   if (!o) return h('div', { class: 'rq gone' }, 'Original message deleted');
   const p = personOf(people, o.senderId);
   return h('button', { class: 'rq', type: 'button', tabindex: '-1', dataset: { act: 'goto', to: o.id, c: p.color }, 'aria-label': `In reply to ${o.senderId === ME ? 'you' : p.name}: ${quoteText(o)}` },
+    o.media ? photoThumb(o) : null,
     h('span', { class: 'rq-n' }, o.senderId === ME ? 'You' : nameOf(p)),
     h('span', { class: 'rq-t' }, quoteText(o)));
 }
-export const quoteText = (m) => plainText(m.text).replace(/\s+/g, ' ').trim().slice(0, 300);
+/** A message on one line. */
+export const quoteText = (m) => plainText(m.text).replace(/\s+/g, ' ').trim().slice(0, 300) || (m.media ? 'Photo' : '');
+const whoSent = (m, p) => (m.senderId === ME ? 'you' : p.name);
 
 function reactions(m, { people, style }) {
   if (!m.reactions?.length) return null;
@@ -46,20 +50,21 @@ function reactions(m, { people, style }) {
 
 /** data-big: how many emoji, for messages that are nothing else. */
 function big(m) {
-  const n = emojiCount(m.text);
+  const n = m.media ? 0 : emojiCount(m.text);
   return n ? { big: n } : {};
 }
 
 function bubble(m, p, { first, last, group, answered, ctx }) {
   const me = m.senderId === ME;
   return h('div', {
-    class: `msg bm${m.reactions?.length ? ' has-rx' : ''}${me ? ' me' : ''}${first ? ' first' : ''}${last ? ' last' : ''}`,
+    class: `msg bm${m.reactions?.length ? ' has-rx' : ''}${m.media ? ' has-ph' : ''}${m.media && !m.text ? ' no-cap' : ''}${me ? ' me' : ''}${first ? ' first' : ''}${last ? ' last' : ''}`,
     dataset: { id: m.id, c: p.color, ...big(m) }, tabindex: '-1',
   },
   h('div', { class: 'b' },
     !me && group && first ? h('div', { class: `who${p.deletedAt ? ' deleted' : ''}` }, nameOf(p)) : null,
     quote(m, ctx),
-    h('span', { class: 'tx' }, richText(m.text)),
+    m.media ? photoEl(m, whoSent(m, p)) : null,
+    m.text || !m.media ? h('span', { class: 'tx' }, richText(m.text)) : null,
     h('span', { class: 'tm', title: fullTime(m.createdAt) }, m.editedAt ? 'edited · ' : '', clock(m.createdAt),
       // Purely for looks: they turn coloured once someone has written back.
       me ? h('span', { class: `ticks${answered ? ' seen' : ''}`, 'aria-hidden': 'true' }, icon('ticks', 15)) : null),
@@ -110,14 +115,15 @@ function row(m, p, { first, ctx }) {
       me ? h('span', { class: 'you' }, 'you') : null,
       h('span', { class: 'tm', title: fullTime(m.createdAt) }, clock(m.createdAt))) : null,
     quote(m, ctx),
-    h('div', { class: 'tx' }, richText(m.text), m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null),
+    m.media ? photoEl(m, whoSent(m, p)) : null,
+    m.text || !m.media || m.editedAt ? h('div', { class: 'tx' }, richText(m.text), m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null) : null,
     reactions(m, ctx),
     ctx.thread ? null : threadLink(m.id, ctx)),
   h('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Message actions' },
     tool('react', 'smileplus', 'Add reaction'),
     ctx.thread ? null : [tool('thread', 'thread', 'Reply in thread'), tool('reply', 'reply', 'Reply with a quote')],
-    tool('copy', 'copy', 'Copy'),
-    tool('edit', 'pen', 'Edit'),
+    m.text ? tool('copy', 'copy', 'Copy') : null,
+    tool('edit', 'pen', m.media ? 'Edit caption' : 'Edit'),
     tool('swap', 'swap', 'Change sender'),
     tool('delete', 'trash', 'Delete', 'del')));
 }
@@ -154,6 +160,7 @@ export function renderMessages(container, { messages, all = messages, people, co
     nodes.push(style === 'workspace' ? row(m, p, { first, ctx }) : bubble(m, p, { first, last, group, answered: i < lastReply, ctx }));
     if (m.id === thread) nodes.push(divider());
   });
+  reuseMedia(container, nodes);
   mount(container, nodes);
   // Roving tabindex: the message list is one Tab stop; arrow keys move between messages.
   const msgs = container.querySelectorAll('.msg');
@@ -161,7 +168,7 @@ export function renderMessages(container, { messages, all = messages, people, co
 }
 
 // Things inside a message you can Tab to, once it's the current message.
-const INNER = '.tx a, button.rq, .rx-i, .th-link';
+const INNER = '.tx a, .ph, button.rq, .rx-i, .th-link';
 
 /** Make node the list's single Tab stop. Tab then moves on through its links, quote and reactions. */
 export function setTabStop(container, node) {

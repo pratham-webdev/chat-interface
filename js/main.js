@@ -1,6 +1,6 @@
 // Boot sequence and app actions. Views read state from the store and call actions; actions call the repo.
 import { openDB } from './db.js';
-import { createRepo, ME, byListOrder } from './repo.js';
+import { createRepo, ME, MAX_BACKUP_BYTES, byListOrder } from './repo.js';
 import { createStore } from './store.js';
 import { loadSettings, saveSettings, clearSettings, applySettings } from './settings.js';
 import { acquireTab } from './tabguard.js';
@@ -13,13 +13,13 @@ import { initChat } from './ui/chat.js';
 import { initThread } from './ui/thread.js';
 import { trackViewport } from './ui/viewport.js';
 import { dropUndo } from './ui/undo.js';
+import { initMedia, forgetMedia, download } from './ui/media.js';
 import { trackChatView } from './ui/back.js';
 import { initSwitcher } from './ui/dlg-switch.js';
 import './ui/install.js'; // listens for the install prompt from the start
 import { allDrafts, setDraft, dropDrafts, clearDrafts } from './drafts.js';
 
 const WIDE = '(min-width: 720px)';
-const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 
 function sortConvs(list) {
   return [...list].sort(byListOrder);
@@ -110,19 +110,23 @@ function createActions(repo, store) {
       if (!text.trim() && get().drafts.has(id)) set((s) => { s.drafts = allDrafts(); });
     },
 
-    /** threadId: send into that message's thread instead of the chat. */
-    async send(text, { threadId } = {}) {
+    /**
+     * threadId: send into that message's thread instead of the chat.
+     * photos: from preparePhoto(). Each becomes a message; the text goes with the first.
+     */
+    async send(text, { threadId, photos = [] } = {}) {
       const { activeId, senderId } = get();
       const replyTo = threadId ? undefined : get().replyTo;
-      const { message, conversation } = await repo.sendMessage(activeId, senderId, text, { replyTo, threadId });
+      const items = photos.length ? photos.map((media, i) => ({ media, text: i ? '' : text })) : [{ text }];
+      const { messages, conversation } = await repo.sendMessages(activeId, senderId, items, { replyTo, threadId });
       set((s) => {
-        if (s.activeId === conversation.id) s.messages = [...s.messages, message];
+        if (s.activeId === conversation.id) s.messages = [...s.messages, ...messages];
         s.conversations = replaceConv(s.conversations, conversation);
         // Back to you after every message, unless you chose to stay as this person.
         if (!s.senderLocked && s.activeId === conversation.id) s.senderId = ME;
         if (!threadId && s.replyTo === replyTo) s.replyTo = null;
       });
-      return message;
+      return messages[messages.length - 1];
     },
     /** Answer a message: the next one you send quotes it. Null cancels. */
     setReply(id) {
@@ -179,17 +183,18 @@ function createActions(repo, store) {
         s.conversations = replaceConv(s.conversations, conversation);
       });
     },
+    /** Resolves with what restoreMessage needs to undo it. */
     async deleteMessage(id) {
-      const { message, conversation } = await repo.deleteMessage(id);
+      const { message, media, conversation } = await repo.deleteMessage(id);
       set((s) => {
         s.messages = s.messages.filter((m) => m.id !== id);
         if (s.replyTo === id) s.replyTo = null;
         s.conversations = replaceConv(s.conversations, conversation);
       });
-      return message;
+      return { message, media };
     },
     async restoreMessage(deleted) {
-      const { message, conversation } = await repo.restoreMessage(deleted);
+      const { message, conversation } = await repo.restoreMessage(deleted.message, deleted.media);
       set((s) => {
         if (s.activeId === conversation.id) {
           s.messages = [...s.messages.filter((m) => m.id !== message.id), message]
@@ -250,22 +255,19 @@ function createActions(repo, store) {
 
     async exportData() {
       const data = await repo.exportAll();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(data, null, data.media ? 0 : 2)], { type: 'application/json' });
       const d = new Date();
       const pad = (n) => String(n).padStart(2, '0');
-      const a = h('a', { href: URL.createObjectURL(blob), download: `practice-chat-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json` });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      download(blob, `practice-chat-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`);
       return { people: data.people.length, conversations: data.conversations.length, messages: data.messages.length };
     },
     async importData(file) {
-      if (file.size > MAX_IMPORT_BYTES) throw Object.assign(new Error('Too large'), { code: 'INVALID_IMPORT' });
+      if (file.size > MAX_BACKUP_BYTES) throw Object.assign(new Error('Too large'), { code: 'IMPORT_TOO_BIG' });
       let data;
       try { data = JSON.parse(await file.text()); } catch { throw Object.assign(new Error('Not JSON'), { code: 'INVALID_IMPORT' }); }
       const counts = await repo.importAll(data);
       dropUndo();
+      forgetMedia();
       await repo.ensureMe();
       const [people, conversations] = await Promise.all([repo.listPeople(), repo.listConversations()]);
       openSeq++;
@@ -349,6 +351,7 @@ async function boot() {
     document.getElementById('app').inert = false;
     const repo = createRepo(db);
     await repo.ensureMe();
+    initMedia(repo);
     navigator.storage?.persist?.().catch(() => {});
 
     const store = createStore({

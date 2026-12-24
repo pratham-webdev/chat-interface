@@ -132,3 +132,27 @@
 [data-style="chat"] .rx-i { padding: 0 7px; box-shadow: 0 1px 1px rgb(0 0 0 / .1); }
 [data-style="chat"] .cv-t .cv-n { flex: 1; }
 [data-style="chat"] .cv-pin { flex: none; align-self: center; color: var(--ink-3); }
+
+/* Photos: the bubble is as wide as its photo, and a caption wraps under it */
+[data-style="chat"] .bm.has-ph .b { width: min-content; padding: 4px 4px 6px; }
+[data-style="chat"] .bm.has-ph .who, [data-style="chat"] .bm.has-ph .tx { padding-inline: 5px; }
+[data-style="chat"] .bm.has-ph .tx { display: block; padding-top: 4px; }
+[data-style="chat"] .bm.has-ph .tm { margin-right: 5px; }
+[data-style="chat"] .bm.has-ph .tx + .tm { margin-top: 0; }
+[data-style="chat"] .bm.no-cap .b { padding-bottom: 4px; }
+[data-style="chat"] .bm.no-cap .tm { position: absolute; right: 9px; bottom: 9px; margin: 0; padding: 2px 7px; border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff; pointer-events: none; }
+[data-style="chat"] .bm.no-cap.has-rx .tm { bottom: 15px; }
+[data-style="chat"] .bm.no-cap .tm .ticks.seen { color: #8fe3cf; }
+[data-style="chat"] .bm.has-ph.editing .b { padding: 6px; width: 100%; }
+[data-style="chat"] .bm.editing .ph { margin-bottom: 6px; }
+[data-style="chat"] .box:has(.tray:not([hidden])) { grid-template-areas: "strip strip strip strip" "tray tray tray tray" "chip emo in send"; }
+[data-style="chat"] .box.grp:has(.tray:not([hidden])) { grid-template-areas: "strip strip strip" "tray tray tray" "emo in send"; }
+[data-style="chat"] .tray { grid-area: tray; background: var(--panel); border-radius: 10px; }
+/* The photo button sits inside the message box */
+[data-style="chat"] .att-btn { grid-area: in; justify-self: end; align-self: end; z-index: 1; width: 40px; height: 44px; }
+[data-style="chat"] .att-btn:hover { background: none; }
+[data-style="chat"] .composer textarea.in { padding-right: 42px; }
+@media (max-width: 379.98px) {
+  [data-style="chat"] .box.typed .att-btn { display: none; } /* room for what you're typing */
+  [data-style="chat"] .box.typed textarea.in { padding-right: 11px; }
+}
