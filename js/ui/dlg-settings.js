@@ -30,6 +30,13 @@ export function openSettings(app) {
       h('div', null, h('em', { dataset: { c: 'c1' } }), h('i', { class: 'n' }), h('i')))));
   pressedGroup(styles, 'v', s0.settings.chatStyle);
 
+  const textSize = h('div', { class: 'segc', role: 'group', 'aria-label': 'Text size' },
+    [['small', 'Small'], ['default', 'Default'], ['large', 'Large'], ['largest', 'Largest']].map(([v, label]) =>
+      h('button', { type: 'button', dataset: { v }, onclick: () => { actions.setSettings({ textSize: v }); pressedGroup(textSize, 'v', v); } }, label)));
+  pressedGroup(textSize, 'v', s0.settings.textSize);
+
+  const wallpaper = h('input', { type: 'checkbox', checked: s0.settings.wallpaper, onchange: (e) => actions.setSettings({ wallpaper: e.target.checked }) });
+
   const enter = h('input', { type: 'checkbox', checked: s0.settings.enterToSend, onchange: (e) => actions.setSettings({ enterToSend: e.target.checked }) });
 
   const profile = h('div', { class: 'row-between' });
@@ -93,7 +100,9 @@ export function openSettings(app) {
     wide: true,
     body: [
       h('div', { class: 'dlg-section' }, h('h3', null, 'Theme'), theme),
-      h('div', { class: 'dlg-section' }, h('h3', null, 'Chat style'), styles),
+      h('div', { class: 'dlg-section' }, h('h3', null, 'Text size'), textSize, h('p', { class: 'f-help' }, 'Added to the text size set in your browser.')),
+      h('div', { class: 'dlg-section' }, h('h3', null, 'Chat style'), styles,
+        h('label', { class: 'switch' }, h('span', null, 'Background pattern', h('br'), h('span', { class: 'f-help' }, 'Behind messages in Chat style.')), wallpaper)),
       h('div', { class: 'dlg-section' },
         h('h3', null, 'Messages'),
         h('label', { class: 'switch' }, h('span', null, 'Press Enter to send', h('br'), h('span', { class: 'f-help' }, 'When off, Enter adds a new line and Ctrl/⌘+Enter sends.')), enter),

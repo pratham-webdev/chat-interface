@@ -190,6 +190,13 @@ Pages publishes through a GitHub Actions workflow that uploads only `index.html`
 - **Keyboard:** Ctrl/⌘+K jumps to a chat; ↑ in an empty message box edits the current sender's last message. The phone's Enter key is labelled to match the Enter-to-send setting.
 - **Workspace on phones:** list rows are 48px tall.
 
+**2026-12-24, fitting all phones.**
+
+- **Text size:** Small, Default, Large or Largest (90, 100, 115 and 130%), saved as `textSize`. Font sizes are in rem, so the setting adds to the browser's own font size. New CSS should use rem for text and minimum heights, not fixed ones, for anything holding text. Fields on phones never go below 16px.
+- **Background pattern:** can be turned off (`wallpaper`).
+- **Screens:** the layout keeps clear of notches and gesture bars, has tighter spacing below 380px wide, and the emoji picker shrinks on short screens.
+- **Left out on purpose:** list density, font choice, accent colours and a motion switch. Motion already follows the phone's reduced-motion setting.
+
 ## Left to the builder
 
 - Fine visual details the mockup doesn't pin down, such as the hover and focus states of controls and dialogs other than New group. Follow the mockup's language.
