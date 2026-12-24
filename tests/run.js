@@ -121,6 +121,7 @@ test('send updates lastMessage and order', async () => {
   const A = await r.openDirect(a.id);
   const B = await r.openDirect(b.id);
   await r.sendMessage(B.id, ME, 'to B');
+  await new Promise((ok) => setTimeout(ok, 3)); // different chats can share a millisecond, which would be a tie
   await r.sendMessage(A.id, a.id, 'from A');
   const list = await r.listConversations();
   eq(list[0].id, A.id, 'A is newest');
