@@ -6,6 +6,7 @@ import { emojiCount } from '../js/util/emoji-only.js';
 import { snippet } from '../js/util/find.js';
 import { parseInline, parseBlocks, plainText } from '../js/util/format.js';
 import { richText } from '../js/ui/richtext.js';
+import { chatMessages } from '../js/ui/messages.js';
 
 const DB = 'practice-chat-test';
 const results = document.getElementById('results');
@@ -276,6 +277,7 @@ test('pinned chats come first and survive new messages', async () => {
   await r.setPinned(c.id, true);
   await r.sendMessage(d.id, ME, 'newer');
   await r.sendMessage(c.id, ME, 'x');
+  await new Promise((ok) => setTimeout(ok, 3)); // no tie between the two chats
   await r.sendMessage(d.id, ME, 'newest');
   eq((await r.listConversations())[0].id, c.id);
   await r.setPinned(c.id, false);
@@ -304,6 +306,51 @@ test('replies, reactions and pins survive a backup; bad ones are dropped', async
   const m = await back(y.id);
   assert(!('replyTo' in m), 'reply into another chat dropped');
   eq(JSON.stringify(m.reactions), JSON.stringify([{ emoji: '🎉', by: [ME] }]));
+});
+
+/* ---------------- Threads ---------------- */
+
+test('thread replies stay flat and outlive the first message', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c = await r.openDirect(a.id);
+  const d = await r.openDirect(b.id);
+  const { message: root } = await r.sendMessage(c.id, ME, 'start');
+  const { message: one, conversation } = await r.sendMessage(c.id, a.id, 'one', { threadId: root.id });
+  eq(one.threadId, root.id);
+  eq(conversation.lastMessage.text, 'one', 'counts as activity');
+  eq((await r.sendMessage(c.id, ME, 'two', { threadId: one.id })).message.threadId, root.id, 'no nesting');
+  await rejects(r.sendMessage(d.id, ME, 'x', { threadId: root.id }), 'NOT_FOUND');
+  await rejects(r.sendMessage(c.id, ME, 'x', { threadId: 'nope' }), 'NOT_FOUND');
+  await r.deleteMessage(root.id);
+  eq((await r.sendMessage(c.id, ME, 'three', { threadId: root.id })).message.threadId, root.id);
+});
+
+test('Workspace lists thread replies in the thread only; Chat lists everything', () => {
+  const m = (id, createdAt, threadId) => ({ id, createdAt, ...(threadId ? { threadId } : {}) });
+  const all = [m('a', 1), m('a1', 2, 'a'), m('g1', 3, 'gone'), m('b', 4), m('g2', 5, 'gone')];
+  eq(chatMessages(all, 'chat').length, 5);
+  eq(chatMessages(all, 'workspace').map((x) => (x.gone ? `(${x.id})` : x.id)).join(), 'a,(gone),b');
+});
+
+test('threads survive a backup; impossible ones become ordinary messages', async () => {
+  const r = await fresh();
+  const [a, b] = await people(r, 'A', 'B');
+  const c = await r.openDirect(a.id);
+  const d = await r.openDirect(b.id);
+  const { message: root } = await r.sendMessage(c.id, ME, 'start');
+  await r.sendMessage(c.id, a.id, 'one', { threadId: root.id });
+  await r.sendMessage(c.id, a.id, 'two', { threadId: root.id });
+  const { message: other } = await r.sendMessage(d.id, ME, 'other');
+  const data = JSON.parse(JSON.stringify(await r.exportAll()));
+  const show = async () => (await r.listMessages(c.id)).map((m) => `${m.text}:${m.threadId ? 'thread' : ''}`).join();
+  await r.importAll(data);
+  eq(await show(), 'start:,one:thread,two:thread');
+  const get = (t) => data.messages.find((m) => m.text === t);
+  get('one').threadId = other.id;       // another chat
+  get('start').threadId = get('two').id; // a loop
+  await r.importAll(data);
+  eq(await show(), 'start:,one:,two:');
 });
 
 /* ---------------- Formatting ---------------- */

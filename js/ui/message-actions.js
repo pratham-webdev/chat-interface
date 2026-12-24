@@ -30,7 +30,7 @@ async function copyText(text) {
   }
 }
 
-export function attachMessageActions(app, list, repaint, { onReply }) {
+export function attachMessageActions(app, list, repaint, { onReply, inThread = false } = {}) {
   const { store, actions } = app;
   const msgOf = (id) => store.getState().messages.find((m) => m.id === id);
   const convOf = () => { const s = store.getState(); return s.conversations.find((c) => c.id === s.activeId); };
@@ -125,12 +125,17 @@ export function attachMessageActions(app, list, repaint, { onReply }) {
     try { await copyText(m.text); toast('Copied.'); } catch { toast('Couldn’t copy that. Select the text and copy it instead.', 'err'); }
   }
 
+  const canThread = () => !inThread && store.getState().settings.chatStyle === 'workspace';
   const readOnly = () => isReadOnly(convOf(), store.getState().people);
 
   function reply(node) {
     if (readOnly()) { toastError({ code: 'READ_ONLY' }); return; }
     actions.setReply(node.dataset.id);
     onReply();
+  }
+
+  function openThread(node) {
+    actions.openThread(node.dataset.id);
   }
 
   async function react(node, emoji) {
@@ -157,7 +162,8 @@ export function attachMessageActions(app, list, repaint, { onReply }) {
    */
   const ACTIONS = [
     { id: 'react', label: 'React…', show: () => false, run: pickReaction }, // in the menu it's the row of emoji on top
-    { id: 'reply', label: 'Reply', icon: 'reply', show: (c) => !c.readOnly, run: reply },
+    { id: 'reply', label: 'Reply', icon: 'reply', show: (c) => !c.readOnly && !inThread, run: reply },
+    { id: 'thread', label: 'Reply in thread', icon: 'thread', show: (c) => !c.readOnly && canThread(), run: openThread },
     { id: 'copy', label: 'Copy', icon: 'copy', run: copy },
     { id: 'edit', label: 'Edit', icon: 'pen', run: (node) => startEdit(node) },
     { id: 'swap', label: 'Change sender…', icon: 'swap', show: (c) => !c.readOnly, run: chooseSender },
@@ -187,6 +193,7 @@ export function attachMessageActions(app, list, repaint, { onReply }) {
 
   list.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');
+    if (btn?.dataset.root) { actions.openThread(btn.dataset.root); return; }
     const node = e.target.closest('.msg');
     if (!btn || !node || !list.contains(node) || node.classList.contains('editing')) return;
     e.stopPropagation();
@@ -203,7 +210,7 @@ export function attachMessageActions(app, list, repaint, { onReply }) {
       return node && list.contains(node) && !node.classList.contains('editing') ? node : null;
     },
     open: (node, at) => { if (at) menu(node, node.querySelector('.b') || node, at); }, // the keyboard has its own handler below
-    swipe: { can: () => !readOnly(), run: reply },
+    swipe: { can: () => !readOnly() && !inThread, run: reply },
   });
 
   // Keep the roving Tab stop on whichever message last had focus.
@@ -234,9 +241,12 @@ export function attachMessageActions(app, list, repaint, { onReply }) {
       remove(node);
     } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
       if (undoNow()) e.preventDefault();
-    } else if (onRow && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'r') {
+    } else if (onRow && !inThread && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'r') {
       e.preventDefault();
       reply(node);
+    } else if (onRow && canThread() && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 't') {
+      e.preventDefault();
+      openThread(node);
     } else if (onRow && (e.key === 'e' || e.key === 'E')) {
       e.preventDefault();
       startEdit(node);
@@ -246,7 +256,7 @@ export function attachMessageActions(app, list, repaint, { onReply }) {
   return {
     /** Edit the newest message from this sender (the up arrow in an empty message box). */
     editLast(senderId, done) {
-      const m = store.getState().messages.findLast((x) => x.senderId === senderId);
+      const m = store.getState().messages.findLast((x) => x.senderId === senderId && byId(x.id));
       const node = m && byId(m.id);
       if (!node) return false;
       startEdit(node, done);

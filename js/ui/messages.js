@@ -8,7 +8,7 @@ import { ME } from '../repo.js';
 import { personOf } from './model.js';
 import { emojiCount } from '../util/emoji-only.js';
 import { matcher } from '../util/find.js';
-import { clock, dayLabel, sameDay, fullTime } from '../util/time.js';
+import { shortTime, clock, dayLabel, sameDay, fullTime } from '../util/time.js';
 
 const RUN_GAP = 5 * 60 * 1000;
 
@@ -19,9 +19,11 @@ function nameOf(p) {
 }
 
 /** The message this one answers, quoted above it. Tapping it goes there. */
-function quote(m, { byId, people }) {
-  if (!m.replyTo) return null;
-  const o = byId.get(m.replyTo);
+function quote(m, { byId, people, style }) {
+  // Chat style has no threads: a thread's replies show in the chat, quoting the message that started it.
+  const id = m.replyTo || (style === 'chat' ? m.threadId : null);
+  if (!id) return null;
+  const o = byId.get(id);
   if (!o) return h('div', { class: 'rq gone' }, 'Original message deleted');
   const p = personOf(people, o.senderId);
   return h('button', { class: 'rq', type: 'button', tabindex: '-1', dataset: { act: 'goto', to: o.id, c: p.color }, 'aria-label': `In reply to ${o.senderId === ME ? 'you' : p.name}: ${quoteText(o)}` },
@@ -65,6 +67,36 @@ function bubble(m, p, { first, last, group, answered, ctx }) {
     reactions(m, ctx)));
 }
 
+/** "3 replies", under a message that started a thread. */
+function threadLink(id, { replies, people }) {
+  const list = replies.get(id);
+  if (!list) return null;
+  const faces = [...new Set(list.map((m) => m.senderId))].slice(0, 3).map((p) => avatarEl(personOf(people, p), 'xs'));
+  const last = list[list.length - 1].createdAt;
+  return h('button', { class: 'th-link', type: 'button', tabindex: '-1', dataset: { act: 'thread', root: id, fk: `th-${id}` } },
+    faces, h('b', null, countReplies(list.length)), h('span', { class: 'muted' }, `Last reply ${shortTime(last)}`));
+}
+const countReplies = (n) => `${n} ${n === 1 ? 'reply' : 'replies'}`;
+
+/** Stands in for a deleted message whose thread lives on. */
+const goneRow = (id, ctx) => h('div', { class: 'rm gone' }, h('span', { class: 'gone-ic', 'aria-hidden': 'true' }, icon('trash', 16)),
+  h('div', { class: 'rm-body' }, h('div', { class: 'gone-t' }, 'Original message deleted'), ctx.thread ? null : threadLink(id, ctx)));
+
+/**
+ * What the chat itself lists. Workspace style leaves out thread replies; a thread that lost its
+ * first message gets a stand-in at the time of its first reply.
+ */
+export function chatMessages(messages, style) {
+  if (style !== 'workspace' || !messages.some((m) => m.threadId)) return messages;
+  const ids = new Set(messages.map((m) => m.id));
+  const out = [];
+  for (const m of messages) {
+    if (!m.threadId) out.push(m);
+    else if (!ids.has(m.threadId)) { ids.add(m.threadId); out.push({ gone: true, id: m.threadId, createdAt: m.createdAt }); }
+  }
+  return out;
+}
+
 function row(m, p, { first, ctx }) {
   const me = m.senderId === ME;
   const tool = (act, ic, label, cls = '') => h('button', { class: cls, type: 'button', tabindex: '-1', title: label, 'aria-label': label, dataset: { act } }, icon(ic, 16));
@@ -79,17 +111,22 @@ function row(m, p, { first, ctx }) {
       h('span', { class: 'tm', title: fullTime(m.createdAt) }, clock(m.createdAt))) : null,
     quote(m, ctx),
     h('div', { class: 'tx' }, richText(m.text), m.editedAt ? h('span', { class: 'ed' }, ' (edited)') : null),
-    reactions(m, ctx)),
+    reactions(m, ctx),
+    ctx.thread ? null : threadLink(m.id, ctx)),
   h('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Message actions' },
     tool('react', 'smileplus', 'Add reaction'),
-    tool('reply', 'reply', 'Reply'),
+    ctx.thread ? null : [tool('thread', 'thread', 'Reply in thread'), tool('reply', 'reply', 'Reply with a quote')],
     tool('copy', 'copy', 'Copy'),
     tool('edit', 'pen', 'Edit'),
     tool('swap', 'swap', 'Change sender'),
     tool('delete', 'trash', 'Delete', 'del')));
 }
 
-export function renderMessages(container, { messages, people, conv, style }) {
+/**
+ * messages: the ones to show. all: every message in the chat, for quotes and reply counts.
+ * thread: the id of the thread being shown, when this is the thread pane.
+ */
+export function renderMessages(container, { messages, all = messages, people, conv, style, thread }) {
   if (!messages.length) {
     mount(container, h('div', { class: 'msgs-empty' },
       h('b', null, 'No messages yet'),
@@ -100,16 +137,22 @@ export function renderMessages(container, { messages, people, conv, style }) {
   }
   const group = conv.type === 'group';
   const nodes = [];
-  const ctx = { people, style, byId: new Map(messages.map((m) => [m.id, m])) };
+  const replies = new Map();
+  for (const m of all) if (m.threadId) replies.get(m.threadId)?.push(m) ?? replies.set(m.threadId, [m]);
+  const ctx = { people, style, thread, replies, byId: new Map(all.map((m) => [m.id, m])) };
+  const divider = () => h('div', { class: 'th-count' }, replies.has(thread) ? countReplies(replies.get(thread).length) : 'No replies yet');
+  if (thread && messages[0]?.id !== thread) nodes.push(goneRow(thread, ctx), divider());
   const lastReply = messages.findLastIndex((m) => m.senderId !== ME);
   messages.forEach((m, i) => {
-    const prev = messages[i - 1];
+    const prev = thread && messages[i - 1]?.id === thread ? null : messages[i - 1]; // the first reply always shows its name
     const next = messages[i + 1];
-    if (!prev || !sameDay(prev.createdAt, m.createdAt)) nodes.push(h('div', { class: 'day', role: 'separator' }, h('span', null, dayLabel(m.createdAt))));
+    if (m.gone) { nodes.push(goneRow(m.id, ctx)); return; }
+    if ((!prev && !(thread && i)) || (prev && !sameDay(prev.createdAt, m.createdAt))) nodes.push(h('div', { class: 'day', role: 'separator' }, h('span', null, dayLabel(m.createdAt))));
     const p = personOf(people, m.senderId);
     const first = !sameRun(prev, m);
     const last = !sameRun(m, next);
     nodes.push(style === 'workspace' ? row(m, p, { first, ctx }) : bubble(m, p, { first, last, group, answered: i < lastReply, ctx }));
+    if (m.id === thread) nodes.push(divider());
   });
   mount(container, nodes);
   // Roving tabindex: the message list is one Tab stop; arrow keys move between messages.
@@ -118,7 +161,7 @@ export function renderMessages(container, { messages, people, conv, style }) {
 }
 
 // Things inside a message you can Tab to, once it's the current message.
-const INNER = '.tx a, button.rq, .rx-i';
+const INNER = '.tx a, button.rq, .rx-i, .th-link';
 
 /** Make node the list's single Tab stop. Tab then moves on through its links, quote and reactions. */
 export function setTabStop(container, node) {
@@ -135,6 +178,14 @@ export function focusMessage(container, node) {
   if (!node) return;
   setTabStop(container, node);
   node.focus({ preventScroll: false });
+}
+
+/** Bring a message into view, focus it and flash it. */
+export function flash(container, node) {
+  node.scrollIntoView({ block: 'center' });
+  focusMessage(container, node);
+  node.classList.add('flash');
+  setTimeout(() => node.classList.remove('flash'), 1800);
 }
 
 /** Highlight a query's matches inside a message without touching its DOM. Pass null to clear. */

@@ -25,6 +25,7 @@ const PATHS = {
   download: `<path ${S} d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>`,
   upload: `<path ${S} d="M12 20V9m-5 5 5-5 5 5M5 4h14"/>`,
   reply: `<path ${S} d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6v1"/>`,
+  thread: `<g ${S}><path d="M20.5 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20.5 11.5z"/><path d="M9.5 10h7M9.5 13.2h4.5"/></g>`,
   pin: `<path ${S} d="M9 3h6l-1 7 4 3v2H6v-2l4-3zM12 15v6"/>`,
   unpin: `<path ${S} d="M9 3h6l-1 7 4 3v2H6v-2l4-3zM12 15v6M4 4l16 16"/>`,
   smileplus: `<g ${S}><path d="M20.5 11a9 9 0 1 1-7.5-7.9"/><path d="M8 14.5a4.5 4.5 0 0 0 7 0M8.7 9.5h.01M14.3 9.5h.01M19 2v6M16 5h6"/></g>`,

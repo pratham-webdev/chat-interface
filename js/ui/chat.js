@@ -3,7 +3,7 @@ import { h, mount, avatarEl, refocus } from './dom.js';
 import { icon } from './icons.js';
 import { ME } from '../repo.js';
 import { convDisplay, memberNames, personOf } from './model.js';
-import { renderMessages, focusMessage, highlightText } from './messages.js';
+import { renderMessages, chatMessages, highlightText, flash } from './messages.js';
 import { createComposer } from './composer.js';
 import { attachMessageActions } from './message-actions.js';
 import { openNewChat, openNewGroup } from './dlg-new.js';
@@ -93,12 +93,13 @@ export function initChat(app) {
     const fresh = refs.count < 0;
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM;
     // Only a new message at the end scrolls down; a restored one further up doesn't.
-    const lastId = s.messages[s.messages.length - 1]?.id;
-    const grew = !fresh && s.messages.length > refs.count && lastId !== refs.lastId;
+    const messages = chatMessages(s.messages, s.settings.chatStyle);
+    const lastId = messages[messages.length - 1]?.id;
+    const grew = !fresh && messages.length > refs.count && lastId !== refs.lastId;
     const top = el.scrollTop;
-    renderMessages(refs.inner, { messages: s.messages, people: s.people, conv, style: s.settings.chatStyle });
-    if (grew && s.messages.length === refs.count + 1) refs.inner.lastElementChild?.classList.add('arrive');
-    refs.count = s.messages.length;
+    renderMessages(refs.inner, { messages, all: s.messages, people: s.people, conv, style: s.settings.chatStyle });
+    if (grew && messages.length === refs.count + 1) refs.inner.lastElementChild?.classList.add('arrive');
+    refs.count = messages.length;
     refs.lastId = lastId;
     if (!keepScroll && (fresh || grew || nearBottom)) el.scrollTop = el.scrollHeight;
     else el.scrollTop = top;
@@ -109,17 +110,15 @@ export function initChat(app) {
 
   /** Highlight the searched words in the message you jumped to (again after each repaint). */
   function markFound(s) {
-    highlightText(s.jump ? messageNode(s.jump.id) : null, s.jump?.query);
+    const node = s.jump && messageNode(s.jump.id);
+    if (node || !s.jump) highlightText(node, s.jump?.query); // otherwise it's in the thread pane
   }
 
   function jumpTo(id) {
     const node = messageNode(id);
     if (!node) return;
     refs.pinned = false;
-    node.scrollIntoView({ block: 'center' });
-    focusMessage(refs.inner, node);
-    node.classList.add('flash');
-    setTimeout(() => node.classList.remove('flash'), 1800);
+    flash(refs.inner, node);
   }
 
   function render(s) {
